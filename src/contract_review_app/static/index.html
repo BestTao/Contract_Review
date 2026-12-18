@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>合同审查工作台</title>
+<style>
+:root { color-scheme: light; font-family: "Microsoft YaHei", "PingFang SC", Arial, sans-serif; }
+body { margin: 0; background: #f5f6f7; color: #1f2328; line-height: 1.5; }
+main { max-width: 1100px; margin: 24px auto; padding: 0 16px 48px; }
+h1 { font-size: 24px; margin: 0 0 6px; }
+h2 { font-size: 17px; margin: 0 0 12px; }
+.muted { color: #656d76; font-size: 13px; }
+.card { background: white; border: 1px solid #d8dee4; border-radius: 8px; padding: 18px; margin: 14px 0; }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 760px) { .row { grid-template-columns: 1fr; } }
+label { display: block; font-size: 13px; color: #57606a; margin: 8px 0 4px; }
+input, select, textarea, button { font: inherit; }
+input[type="text"], input[type="password"], select, textarea { width: 100%; box-sizing: border-box; padding: 8px 9px; border: 1px solid #d0d7de; border-radius: 6px; background: white; }
+textarea { min-height: 72px; resize: vertical; }
+button { padding: 8px 14px; border: 1px solid #1f6feb; border-radius: 6px; background: #1f6feb; color: white; cursor: pointer; margin: 8px 6px 0 0; }
+button.secondary { background: white; color: #1f2328; border-color: #d0d7de; }
+button:disabled { opacity: .55; cursor: wait; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { border-bottom: 1px solid #d8dee4; padding: 8px 6px; text-align: left; vertical-align: top; }
+th { background: #f6f8fa; }
+pre { background: #f6f8fa; border: 1px solid #d8dee4; border-radius: 6px; padding: 12px; overflow: auto; max-height: 420px; white-space: pre-wrap; }
+.status { padding: 9px 12px; border-radius: 6px; background: #f6f8fa; border: 1px solid #d8dee4; margin-top: 10px; font-size: 13px; }
+.bad { background: #ffebe9; border-color: #cf222e; }
+.good { background: #dafbe1; border-color: #2da44e; }
+</style>
+</head>
+<body>
+<main>
+  <h1>合同审查工作台</h1>
+  <p class="muted">规则预筛 · 外部 LLM 只抽取事实 · 分数由本地规则引擎计算 · 不替代法务终审</p>
+
+  <section class="card">
+    <h2>连接设置</h2>
+    <div class="row">
+      <div>
+        <label for="token">API Bearer Token（本地匿名模式可留空）</label>
+        <input id="token" type="password" autocomplete="off" placeholder="输入部署配置的 token">
+      </div>
+      <div>
+        <label>&nbsp;</label>
+        <button class="secondary" id="saveToken">保存到本标签页</button>
+        <button class="secondary" id="refresh">刷新规则和任务</button>
+      </div>
+    </div>
+    <div id="status" class="status">请先保存 token 或直接刷新（本地匿名模式）。</div>
+  </section>
+
+  <section class="card">
+    <h2>运行一次审查</h2>
+    <p class="muted">可直接在浏览器选择 .docx / 文字层 .pdf，或填写运行服务机器上的本地路径。扫描件可由已配置的 OCR 网关处理（MCP/file_paths）；浏览器上传不支持图片。</p>
+    <div class="row">
+      <div>
+        <label for="spec">规则</label>
+        <select id="spec"></select>
+      </div>
+      <div>
+        <label for="contractId">合同标识（可选）</label>
+        <input id="contractId" type="text" placeholder="例如：SALES-2026-001">
+      </div>
+    </div>
+    <label for="files">浏览器上传（可多选 .docx / 文字层 .pdf）</label>
+    <input id="files" type="file" multiple accept=".docx,.pdf">
+    <label for="filePaths">或者：服务端本地文件路径，每行一个 .docx / 文字层 .pdf</label>
+    <textarea id="filePaths" placeholder="D:\contracts\sample.docx"></textarea>
+    <label for="externalFacts">外部事实 JSON（可选，没有就留空）</label>
+    <textarea id="externalFacts" placeholder='{"business_registry":{"status":"unavailable","source":"manual","message":"未取得","facts":{},"data":{}}}'></textarea>
+    <button id="runReview">运行审查</button>
+    <progress id="progress" max="100" value="0" style="width:100%;margin-top:10px;"></progress>
+    <div id="progressText" class="muted"></div>
+  </section>
+
+  <section class="card">
+    <h2>我的任务</h2>
+    <div id="jobs"><span class="muted">尚未加载。</span></div>
+  </section>
+
+  <section class="card">
+    <h2>结果</h2>
+    <pre id="result">尚未选择任务。</pre>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+let token = sessionStorage.getItem("cr_token") || "";
+$("token").value = token;
+let currentJob = null;
+
+function setStatus(text, bad) {
+  const el = $("status");
+  el.textContent = text;
+  el.className = "status" + (bad ? " bad" : "");
+}
+
+async function api(path, options = {}) {
+  const headers = Object.assign({"Content-Type": "application/json"}, options.headers || {});
+  if (token) headers["Authorization"] = "Bearer " + token;
+  const response = await fetch(path, Object.assign({}, options, {headers}));
+  const text = await response.text();
+  let data = {};
+  try { data = text ? JSON.parse(text) : {}; } catch (_) { data = {ok: false, message: text}; }
+  if (!response.ok) {
+    throw new Error(data.message || ("HTTP " + response.status));
+  }
+  return data;
+}
+
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",", 2)[1] || "");
+    reader.onerror = () => reject(reader.error || new Error("读取文件失败"));
+    reader.readAsDataURL(file);
+  });
+}
+
+function sleep(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+async function pollJob(jobId) {
+  for (;;) {
+    const data = await api("/api/jobs/" + encodeURIComponent(jobId));
+    if (data.ok === false) {
+      $("progress").value = 0;
+      $("result").textContent = JSON.stringify(data, null, 2);
+      setStatus("审查失败：" + (data.message || data.status || "unknown"), true);
+      return data;
+    }
+    if (data.ready === false) {
+      const stage = data.stage || data.status || "处理中";
+      const percent = stage === "PREPARE" ? 10 : stage === "MANIFEST" ? 30 : stage === "EXTRACTION" ? 65 : stage === "FINALIZE" ? 90 : 20;
+      $("progress").value = percent;
+      $("progressText").textContent = "当前阶段：" + stage;
+      setStatus("审查进行中：" + stage);
+      await sleep(2000);
+      continue;
+    }
+    $("progress").value = 100;
+    $("progressText").textContent = "审查完成";
+    $("result").textContent = JSON.stringify(data, null, 2);
+    setStatus(data.summary && data.summary.decision_label || "审查结束。");
+    await loadJobs();
+    return data;
+  }
+}
+
+function el(tag, text) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+async function loadCapabilities() {
+  const data = await api("/api/capabilities");
+  const select = $("spec");
+  const old = select.value;
+  select.replaceChildren();
+  for (const rule of data.rules || []) {
+    const opt = el("option", rule.spec_name + " — " + rule.display_name);
+    opt.value = rule.spec_name;
+    select.appendChild(opt);
+  }
+  if (old) select.value = old;
+  return data;
+}
+
+function renderJobs(jobs) {
+  const host = $("jobs");
+  host.replaceChildren();
+  if (!jobs.length) { host.appendChild(el("span", "暂无任务。")); return; }
+  const table = el("table");
+  const head = el("tr");
+  for (const title of ["任务", "合同", "状态", "结论", "操作"]) head.appendChild(el("th", title));
+  const thead = el("thead"); thead.appendChild(head); table.appendChild(thead);
+  const tbody = el("tbody");
+  for (const job of jobs) {
+    const tr = el("tr");
+    tr.appendChild(el("td", job.job_id));
+    tr.appendChild(el("td", job.contract_id || ""));
+    tr.appendChild(el("td", job.status + (job.stage ? " / " + job.stage : "")));
+    tr.appendChild(el("td", job.decision_label || job.decision || "—"));
+    const td = el("td");
+    const view = el("button", "查看");
+    view.className = "secondary";
+    view.onclick = () => viewJob(job.job_id);
+    td.appendChild(view);
+    if (job.status === "DONE") {
+      const report = el("button", "HTML 报告");
+      report.className = "secondary";
+      report.onclick = () => openReport(job.job_id);
+      td.appendChild(report);
+    }
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+  }
+  table.appendChild(tbody); host.appendChild(table);
+}
+
+async function loadJobs() {
+  const data = await api("/api/jobs");
+  renderJobs(data.jobs || []);
+}
+
+async function viewJob(jobId) {
+  currentJob = jobId;
+  try {
+    const data = await api("/api/jobs/" + encodeURIComponent(jobId));
+    $("result").textContent = JSON.stringify(data, null, 2);
+  } catch (error) { $("result").textContent = "读取失败：" + error.message; }
+}
+
+async function openReport(jobId) {
+  try {
+    const headers = {};
+    if (token) headers["Authorization"] = "Bearer " + token;
+    const response = await fetch("/api/jobs/" + encodeURIComponent(jobId) + "/report", {headers});
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const blob = new Blob([await response.text()], {type: "text/html;charset=utf-8"});
+    window.open(URL.createObjectURL(blob), "_blank", "noopener");
+  } catch (error) { setStatus("报告打开失败：" + error.message, true); }
+}
+
+async function refreshAll() {
+  setStatus("加载中...");
+  try {
+    await loadCapabilities();
+    await loadJobs();
+    setStatus("已加载。");
+  } catch (error) { setStatus("加载失败：" + error.message + "（检查 token）", true); }
+}
+
+$("saveToken").onclick = () => {
+  token = $("token").value.trim();
+  sessionStorage.setItem("cr_token", token);
+  refreshAll();
+};
+$("refresh").onclick = refreshAll;
+$("runReview").onclick = async () => {
+  const button = $("runReview");
+  const paths = $("filePaths").value.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+  const selected = Array.from($("files").files || []);
+  if (!paths.length && !selected.length) { setStatus("请选择文件或填一个合同文件路径。", true); return; }
+  let externalFacts = null;
+  const rawFacts = $("externalFacts").value.trim();
+  if (rawFacts) {
+    try { externalFacts = JSON.parse(rawFacts); }
+    catch (error) { setStatus("外部事实不是合法 JSON：" + error.message, true); return; }
+  }
+  button.disabled = true;
+  $("progress").value = 0;
+  $("progressText").textContent = "";
+  setStatus("正在提交审查任务，可能需要数分钟...");
+  try {
+    if (selected.length) {
+      const files = [];
+      for (const file of selected) {
+        files.push({file_name: file.name, content_base64: await fileToBase64(file)});
+      }
+      const started = await api("/api/review/start", {
+        method: "POST",
+        body: JSON.stringify({
+          spec_name: $("spec").value,
+          files: files,
+          contract_id: $("contractId").value.trim() || null,
+          external_facts: externalFacts,
+        }),
+      });
+      await pollJob(started.job_id);
+    } else {
+      const data = await api("/api/review", {
+        method: "POST",
+        body: JSON.stringify({
+          spec_name: $("spec").value,
+          file_paths: paths,
+          contract_id: $("contractId").value.trim() || null,
+          external_facts: externalFacts,
+        }),
+      });
+      $("progress").value = 100;
+      $("progressText").textContent = "审查完成";
+      $("result").textContent = JSON.stringify(data, null, 2);
+      setStatus(data.summary && data.summary.decision_label || "审查结束。");
+      await loadJobs();
+    }
+  } catch (error) { setStatus("审查失败：" + error.message, true); }
+  finally { button.disabled = false; }
+};
+
+refreshAll();
+</script>
+</body>
+</html>

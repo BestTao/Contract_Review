@@ -1,0 +1,2 @@
+"""Contract MCP server package."""
+

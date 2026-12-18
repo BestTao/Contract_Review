@@ -1,0 +1,1446 @@
+{
+  "schema_version": "3.0",
+  "spec_name": "purchase_v6_26",
+  "spec_display_name": "采购合同审查规则 V6.26",
+  "status": "draft",
+  "total_score": 100,
+  "module_risk_thresholds": [
+    {
+      "risk_level": "极高风险",
+      "min_score_percentage": 0
+    },
+    {
+      "risk_level": "高风险",
+      "min_score_percentage": 50
+    },
+    {
+      "risk_level": "需关注",
+      "min_score_percentage": 70
+    },
+    {
+      "risk_level": "合规",
+      "min_score_percentage": 85
+    }
+  ],
+  "applies_to": {
+    "contract_type": "purchase",
+    "our_role": "buyer",
+    "external_check_target": "counterparty"
+  },
+  "policies": {
+    "no_manual_review": true,
+    "uncertain_default": "no_deduction_no_veto",
+    "veto_sets_total_score_to_zero": true,
+    "collect_display_hints_after_veto": false
+  },
+  "modules": [
+    {
+      "module_id": "M1",
+      "module_name": "合同基本信息",
+      "module_type": "scoring",
+      "max_score": 20,
+      "items": [
+        {
+          "item_id": "M1-01",
+          "item_name": "合同基础要素完整性",
+          "max_score": 10,
+          "aggregation": "subcheck_deduction_sum",
+          "subchecks": [
+            {
+              "subcheck_id": "M1-01-01",
+              "subcheck_name": "合同名称完整性",
+              "score_mode": "independent",
+              "rule_type": "missing_or_presence",
+              "fact_path": "basic_information.name_missing",
+              "deduct": 2,
+              "deduction_cap": 2,
+              "veto": false,
+              "data_sources": [
+                "ocr"
+              ],
+              "domains": [
+                "basic_info"
+              ],
+              "auto_check": "yes",
+              "evidence_required": true,
+              "risk_level_on_hit": "medium",
+              "review_guidance": {
+                "instruction": "合同正文缺少明确合同名称时返回 true。"
+              },
+              "report_text": {
+                "risk": "合同名称缺失。",
+                "recommendation": "在合同首页补充完整合同名称。"
+              },
+              "deduction_tier": "要素缺失档",
+              "deduction_condition": "合同正文未载明明确合同名称"
+            },
+            {
+              "subcheck_id": "M1-01-02",
+              "subcheck_name": "合同主体完整性",
+              "score_mode": "independent",
+              "rule_type": "missing_or_presence",
+              "fact_path": "basic_information.parties_missing",
+              "deduct": 1,
+              "deduction_cap": 1,
+              "veto": false,
+              "data_sources": [
+                "ocr"
+              ],
+              "domains": [
+                "basic_info"
+              ],
+              "auto_check": "yes",
+              "evidence_required": true,
+              "risk_level_on_hit": "medium",
+              "review_guidance": {
+                "instruction": "买方或卖方任一主体名称缺失时返回 true。"
+              },
+              "report_text": {
+                "risk": "合同主体信息缺失。",
+                "recommendation": "补充买卖双方完整名称及统一社会信用代码。"
+              },
+              "deduction_tier": "要素缺失档",
+              "deduction_condition": "买卖双方任一方主体名称缺失或不完整"
+            },
+            {
+              "subcheck_id": "M1-01-03",
+              "subcheck_name": "合同标的完整性",
+              "score_mode": "independent",
+              "rule_type": "missing_or_presence",
+              "fact_path": "basic_information.subject_missing_or_vague",
+              "deduct": 1,
+              "deduction_cap": 1,
+              "veto": false,
+              "data_sources": [
+                "ocr"
+              ],
+              "domains": [
+                "basic_info"
+              ],
+              "auto_check": "yes",
+              "evidence_required": true,
+              "risk_level_on_hit": "medium",
+              "review_guidance": {
+                "instruction": "标的物名称、规格或数量缺失或过于笼统时返回 true。"
+              },
+              "report_text": {
+                "risk": "合同标的信息缺失或过于笼统。",
+                "recommendation": "补充产品名称、型号、数量和技术规格。"
+              },
+              "deduction_tier": "要素缺失档",
+              "deduction_condition": "标的物名称、规格或数量缺失或过于笼统"
+            },
+            {
+              "subcheck_id": "M1-01-04",
+              "subcheck_name": "签订时间完整性",
+              "score_mode": "independent",
+              "rule_type": "missing_or_presence",
+              "fact_path": "basic_information.signing_date_missing",
+              "deduct": 1,
+              "deduction_cap": 1,
+              "veto": false,
+              "data_sources": [
+                "ocr"
+              ],
+              "domains": [
+                "basic_info"
+              ],
+              "auto_check": "yes",
+              "evidence_required": true,
+              "risk_level_on_hit": "low",
+              "review_guidance": {
+                "instruction": "合同未载明明确签订日期时返回 true。"
+              },
+              "report_text": {
+                "risk": "合同签订时间缺失。",
+                "recommendation": "在签署页补充签订日期。"
+              },
+              "deduction_tier": "要素缺失档",
+              "deduction_condition": "合同未载明明确签订日期"
+            },
+            {
+              "subcheck_id": "M1-01-05",
+              "subcheck_name": "合同编号完整性",
+              "score_mode": "independent",
+              "rule_type": "missing_or_presence",
+              "fact_path": "basic_information.number_missing",
+              "deduct": 1,
+              "deduction_cap": 1,
+              "veto": false,
+              "data_sources": [
+                "ocr"
+              ],
+              "domains": [
+                "basic_info"
+              ],
+              "auto_check": "yes",
+              "evidence_required": true,
+              "risk_level_on_hit": "low",
+              "review_guidance": {
+                "instruction": "合同编号缺失时返回 true。"
+              },
+              "report_text": {
+                "risk": "合同编号缺失。",
+                "recommendation": "补充公司内部合同编号。"
+              },
+              "deduction_tier": "要素缺失档",
+              "deduction_condition": "合同未载明合同编号"
+            },
+            {
+              "subcheck_id": "M1-01-06",
+              "subcheck_name": "有效期完整性",
+              "score_mode": "independent",
+              "rule_type": "missing_or_presence",
+              "fact_path": "basic_information.validity_period_missing",
+              "deduct": 1,
+              "deduction_cap": 1,
+              "veto": false,
+              "data_sources": [
+                "ocr"
+              ],
+              "domains": [
+                "basic_info"
+              ],
+              "auto_check": "yes",
+              "evidence_required": true,
+              "risk_level_on_hit": "low",
+              "review_guidance": {
+                "instruction": "合同未约定有效期或履行期限时返回 true。"
+              },
+              "report_text": {
+                "risk": "合同有效期缺失。",
+                "recommendation": "补充合同生效日至终止日或明确履行期限。"
+              },
+              "deduction_tier": "要素缺失档",
+              "deduction_condition": "合同未约定有效期或履行期限"
+            },
+            {
+              "subcheck_id": "M1-01-07",
+              "subcheck_name": "交期条款明确性",
+              "score_mode": "independent",
+              "rule_type": "structured_semantic",
+              "fact_path": "basic_information.delivery_term_unclear",
+              "deduct": 1,
+              "deduction_cap": 1,
+              "veto": false,
+              "data_sources": [
+                "ocr"
+              ],
+              "domains": [
+                "basic_info"
+              ],
+              "auto_check": "yes",
+              "evidence_required": true,
+              "risk_level_on_hit": "medium",
+              "review_guidance": {
+                "instruction": "核查交货条款是否同时包含明确交付触发节点和阿拉伯数字天数。",
+                "criteria": [
+                  "触发节点和天数均明确返回 false",
+                  "无交货条款或仅写合理期限、尽快等返回 true"
+                ],
+                "exclusions": [
+                  "只审何时交货，不审迟延交货后果",
+                  "付款节点由M1-01-09审查"
+                ]
+              },
+              "report_text": {
+                "risk": "交付时间不明确。",
+                "recommendation": "明确约定自触发节点起若干日内完成交付。"
+              },
+              "deduction_tier": "交期不明确档",
+              "deduction_condition": "交期未同时包含可识别的交付触发节点和量化天数"
+            },
+            {
+              "subcheck_id": "M1-01-08",
+              "subcheck_name": "验收条款完整性",
+              "score_mode": "independent",
+              "rule_type": "missing_or_presence",
+              "fact_path": "basic_information.acceptance_terms_missing",
+              "deduct": 1,
+              "deduction_cap": 1,
+              "veto": false,
+              "data_sources": [
+                "ocr"
+              ],
+              "domains": [
+                "basic_info"
+              ],
+              "auto_check": "yes",
+              "evidence_required": true,
+              "risk_level_on_hit": "medium",
+              "review_guidance": {
+                "instruction": "合同完全缺少验收方式、期限或标准条款时返回 true。"
+              },
+              "report_text": {
+                "risk": "验收条款缺失。",
+                "recommendation": "补充验收方式、期限、标准及不合格处理规则。"
+              },
+              "deduction_tier": "验收条款缺失档",
+              "deduction_condition": "合同完全缺少验收方式、期限或标准条款"
+            },
+            {
+              "subcheck_id": "M1-01-09",
+              "subcheck_name": "付款条款明确性",
+              "score_mode": "independent",
+              "rule_type": "structured_semantic",
+              "fact_path": "basic_information.payment_term_unclear",
+              "deduct": 1,
+              "deduction_cap": 1,
+              "veto": false,
+              "data_sources": [
+                "ocr"
+              ],
+              "domains": [
+                "basic_info"
+              ],
+              "auto_check": "partial",
+              "evidence_required": true,
+              "risk_level_on_hit": "medium",
+              "review_guidance": {
+                "instruction": "预付、发货、到货、验收、质保五类节点中至少一类须同时包含比例或金额和明确付款天数。",
+                "criteria": [
+                  "至少一类满足返回 false",
+                  "仅写验收后付款、到货后付款而无天数，或完全无付款条款，返回 true"
+                ]
+              },
+              "report_text": {
+                "risk": "付款条款缺失或付款节点无明确天数。",
+                "recommendation": "补充付款比例或金额、触发条件及明确付款天数。"
+              },
+              "deduction_tier": "付款条款不明确档",
+              "deduction_condition": "不存在至少一个同时包含比例或金额及明确付款天数的付款节点"
+            }
+          ]
+        },
+        {
+          "item_id": "M1-02",
+          "item_name": "格式规范性",
+          "max_score": 5,
+          "aggregation": "subcheck_deduction_sum",
+          "subchecks": [
+            {
+              "subcheck_id": "M1-02-01",
+              "subcheck_name": "分条章节标识",
+              "score_mode": "independent",
+              "rule_type": "structured_format",
+              "fact_path": "basic_information.section_markers_missing",
+              "deduct": 2.5,
+              "deduction_cap": 2.5,
+              "veto": false,
+              "data_sources": [
+                "ocr"
+              ],
+              "domains": [
+                "basic_info"
+              ],
+              "auto_check": "yes",
+              "evidence_required": true,
+              "risk_level_on_hit": "medium",
+              "review_guidance": {
+                "instruction": "全文没有“一、”或“第X条”等结构化分条标识时返回 true。"
+              },
+              "report_text": {
+                "risk": "合同缺少分条章节。",
+                "recommendation": "采用分级标题或第X条体例。"
+              },
+              "deduction_tier": "合同结构缺失档",
+              "deduction_condition": "合同全文没有“一、”或“第X条”等结构化分条章节标识"
+            },
+            {
+              "subcheck_id": "M1-02-02",
+              "subcheck_name": "甲乙签章制式栏",
+              "score_mode": "independent",
+              "rule_type": "structured_format",
+              "fact_path": "basic_information.signature_block_missing",
+              "deduct": 2.5,
+              "deduction_cap": 2.5,
+              "veto": false,
+              "data_sources": [
+                "ocr"
+              ],
+              "domains": [
+                "basic_info"
+              ],
+              "auto_check": "yes",
+              "evidence_required": true,
+              "risk_level_on_hit": "medium",
+              "review_guidance": {
+                "instruction": "合同末尾缺少双方完整签字盖章信息栏时返回 true。"
+              },
+              "report_text": {
+                "risk": "缺少双方签字盖章栏。",
+                "recommendation": "在合同末尾补充买卖双方签章信息表。"
+              },
+              "deduction_tier": "签章栏缺失档",
+              "deduction_condition": "合同末尾缺少双方完整签字盖章信息栏"
+            }
+          ]
+        },
+        {
+          "item_id": "M1-03",
+          "item_name": "合同附件引用",
+          "max_score": 5,
+          "aggregation": "subcheck_deduction_sum",
+          "subchecks": [
+            {
+              "subcheck_id": "M1-03-01",
+              "subcheck_name": "附件结构化引用",
+              "score_mode": "independent",
+              "rule_type": "structured_semantic",
+              "fact_path": "basic_information.attachment_reference_incomplete",
+              "deduct": 5,
+              "deduction_cap": 5,
+              "veto": false,
+              "data_sources": [
+                "ocr"
+              ],
+              "domains": [
+                "basic_info"
+              ],
+              "auto_check": "partial",
+              "evidence_required": true,
+              "risk_level_on_hit": "high",
+              "review_guidance": {
+                "instruction": "先识别附件、附录、技术协议等引用；存在引用但未列附件清单、编号或名称时返回 true。",
+                "criteria": [
+                  "未提及附件返回 false",
+                  "提及且有清单或编号返回 false",
+                  "提及但无清单或编号返回 true"
+                ]
+              },
+              "report_text": {
+                "risk": "提及附件但未列清单。",
+                "recommendation": "补充附件编号、名称或完整附件清单。"
+              },
+              "deduction_tier": "附件引用不完整档",
+              "deduction_condition": "正文提及附件、附录或技术协议，但未列明附件清单、编号或名称"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "module_id": "M2",
+      "module_name": "主体与资信核查",
+      "module_type": "scoring",
+      "max_score": 10,
+      "items": [
+        {
+          "item_id": "M2-01",
+          "item_name": "合同内部主体一致性",
+          "max_score": 5,
+          "aggregation": "subcheck_deduction_sum",
+          "subchecks": [
+            {
+              "subcheck_id": "M2-01-01",
+              "subcheck_name": "合同内部主体一致性分档",
+              "score_mode": "tiered",
+              "rule_type": "cross_clause_consistency",
+              "fact_path": "party_consistency.tier",
+              "deduction_cap": 5,
+              "veto": false,
+              "data_sources": [
+                "ocr"
+              ],
+              "domains": [
+                "party_consistency"
+              ],
+              "auto_check": "partial",
+              "evidence_required": true,
+              "risk_level_on_hit": "high",
+              "review_guidance": {
+                "instruction": "比较抬头、正文、签署页和盖章处的买卖双方名称，按最严重档返回。",
+                "criteria": [
+                  "完全一致为passed",
+                  "简称、笔误或格式差异为suspected",
+                  "高置信多处不一致为confirmed"
+                ]
+              },
+              "tiers": [
+                {
+                  "tier": "passed",
+                  "deduct": 0,
+                  "tier_label": "主体一致档",
+                  "when": "合同抬头、正文、签署页和盖章处的双方主体名称一致"
+                },
+                {
+                  "tier": "suspected",
+                  "deduct": 2,
+                  "risk_level_on_hit": "medium",
+                  "report_text": {
+                    "risk": "抬头与签章处疑似不一致。",
+                    "recommendation": "核对并统一主体名称。"
+                  },
+                  "tier_label": "主体疑似不一致档",
+                  "when": "主体名称存在简称、笔误或格式差异，尚不能确认属于不同主体"
+                },
+                {
+                  "tier": "confirmed",
+                  "deduct": 5,
+                  "veto": true,
+                  "risk_level_on_hit": "extreme",
+                  "report_text": {
+                    "risk": "合同内部主体多处不一致。",
+                    "recommendation": "暂停签署并重新出具主体一致的合同。"
+                  },
+                  "tier_label": "主体确认不一致档",
+                  "when": "合同多处主体名称高置信不一致，确认属于不同主体"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "item_id": "M2-02",
+          "item_name": "工商登记核验",
+          "max_score": 5,
+          "aggregation": "subcheck_deduction_sum",
+          "subchecks": [
+            {
+              "subcheck_id": "M2-02-01",
+              "subcheck_name": "工商登记状态分档",
+              "score_mode": "tiered",
+              "rule_type": "external_data_compare",
+              "external_source": "business_registry",
+              "fact_path": "business_registry.facts.registration_tier",
+              "deduction_cap": 5,
+              "veto": false,
+              "data_sources": [
+                "customer_api"
+              ],
+              "domains": [],
+              "auto_check": "yes",
+              "evidence_required": false,
+              "risk_level_on_hit": "extreme",
+              "tiers": [
+                {
+                  "tier": "normal",
+                  "deduct": 0,
+                  "tier_label": "工商状态正常档",
+                  "when": "卖方工商登记状态正常且主体可核验"
+                },
+                {
+                  "tier": "revoked",
+                  "deduct": 5,
+                  "veto": true,
+                  "risk_level_on_hit": "extreme",
+                  "report_text": {
+                    "risk": "卖方工商状态为吊销、注销或查无主体。",
+                    "recommendation": "终止签约并核实主体资格。"
+                  },
+                  "tier_label": "主体资格异常档",
+                  "when": "卖方工商状态为吊销、注销或查无主体"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "module_id": "M3",
+      "module_name": "履约与经营匹配核查",
+      "module_type": "scoring",
+      "max_score": 10,
+      "score_credits": [
+        {
+          "credit_id": "M3-03",
+          "score": 6,
+          "reason": "采购合同不审查买方回款，不调用ERP，固定视同满分",
+          "report_visibility": "strategy_only"
+        }
+      ],
+      "items": [
+        {
+          "item_id": "M3-02",
+          "item_name": "财务风险与征信",
+          "max_score": 4,
+          "aggregation": "subcheck_deduction_sum",
+          "subchecks": [
+            {
+              "subcheck_id": "M3-02-01",
+              "subcheck_name": "财务风险与征信分档",
+              "score_mode": "tiered",
+              "rule_type": "external_data_compare",
+              "external_source": "financial_risk",
+              "fact_path": "financial_risk.facts.tier",
+              "deduction_cap": 4,
+              "veto": false,
+              "data_sources": [
+                "customer_api"
+              ],
+              "domains": [],
+              "auto_check": "yes",
+              "evidence_required": false,
+              "risk_level_on_hit": "high",
+              "tiers": [
+                {
+                  "tier": "normal",
+                  "deduct": 0,
+                  "tier_label": "财务风险正常档",
+                  "when": "不存在当前或已消除的经营异常、欠税记录"
+                },
+                {
+                  "tier": "historical",
+                  "deduct": 1.5,
+                  "risk_level_on_hit": "medium",
+                  "report_text": {
+                    "risk": "卖方存在已消除的历史经营异常或欠税记录。",
+                    "recommendation": "要求提供异常移出或欠税处理证明。"
+                  },
+                  "tier_label": "历史财务风险档",
+                  "when": "存在已消除的历史经营异常或欠税记录，且当前不存在未消除记录"
+                },
+                {
+                  "tier": "current",
+                  "deduct": 4,
+                  "risk_level_on_hit": "high",
+                  "report_text": {
+                    "risk": "卖方存在当前经营异常或欠税风险。",
+                    "recommendation": "要求说明并提供改善证明，必要时调整付款条件。"
+                  },
+                  "tier_label": "当前财务风险档",
+                  "when": "存在当前未消除的经营异常或欠税记录"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "module_id": "M4",
+      "module_name": "司法与外部负面信息核查",
+      "module_type": "scoring",
+      "max_score": 10,
+      "items": [
+        {
+          "item_id": "M4-01",
+          "item_name": "被执行信息",
+          "max_score": 5,
+          "aggregation": "subcheck_deduction_sum",
+          "subchecks": [
+            {
+              "subcheck_id": "M4-01-01",
+              "subcheck_name": "被执行信息分档",
+              "score_mode": "tiered",
+              "rule_type": "external_data_compare",
+              "external_source": "enforcement_records",
+              "fact_path": "enforcement_records.facts.tier",
+              "deduction_cap": 5,
+              "veto": false,
+              "data_sources": [
+                "customer_api"
+              ],
+              "domains": [],
+              "auto_check": "yes",
+              "evidence_required": false,
+              "risk_level_on_hit": "high",
+              "tiers": [
+                {
+                  "tier": "none",
+                  "deduct": 0,
+                  "tier_label": "无被执行记录档",
+                  "when": "卖方不存在被执行记录"
+                },
+                {
+                  "tier": "historical",
+                  "deduct": 1.5,
+                  "risk_level_on_hit": "medium",
+                  "report_text": {
+                    "risk": "卖方存在历史已结案被执行记录。",
+                    "recommendation": "要求提供结案证明。"
+                  },
+                  "tier_label": "历史被执行档",
+                  "when": "卖方存在历史已结案被执行记录"
+                },
+                {
+                  "tier": "current",
+                  "deduct": 5,
+                  "risk_level_on_hit": "high",
+                  "report_text": {
+                    "risk": "卖方存在当前未结被执行记录。",
+                    "recommendation": "暂缓大额签约并核实履约能力。"
+                  },
+                  "tier_label": "当前被执行档",
+                  "when": "卖方存在当前未结被执行记录"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "item_id": "M4-02",
+          "item_name": "失信被执行人",
+          "max_score": 3,
+          "aggregation": "subcheck_deduction_sum",
+          "subchecks": [
+            {
+              "subcheck_id": "M4-02-01",
+              "subcheck_name": "失信被执行人红线",
+              "score_mode": "independent",
+              "rule_type": "external_data_compare",
+              "external_source": "dishonesty_records",
+              "fact_path": "dishonesty_records.facts.hit",
+              "deduct": 3,
+              "deduction_cap": 3,
+              "veto": true,
+              "data_sources": [
+                "customer_api"
+              ],
+              "domains": [],
+              "auto_check": "yes",
+              "evidence_required": false,
+              "risk_level_on_hit": "extreme",
+              "report_text": {
+                "risk": "卖方被列入失信被执行人名单。",
+                "recommendation": "终止签约，待移出失信名单后重新评估。"
+              },
+              "deduction_tier": "失信红线档",
+              "deduction_condition": "卖方被列入失信被执行人名单"
+            }
+          ]
+        },
+        {
+          "item_id": "M4-03",
+          "item_name": "涉诉信息",
+          "max_score": 2,
+          "aggregation": "subcheck_deduction_sum",
+          "subchecks": [
+            {
+              "subcheck_id": "M4-03-01",
+              "subcheck_name": "涉诉信息分档",
+              "score_mode": "tiered",
+              "rule_type": "external_data_compare",
+              "external_source": "judgments",
+              "fact_path": "judgments.facts.litigation_tier",
+              "deduction_cap": 2,
+              "veto": false,
+              "data_sources": [
+                "customer_api"
+              ],
+              "domains": [],
+              "auto_check": "yes",
+              "evidence_required": false,
+              "risk_level_on_hit": "high",
+              "tiers": [
+                {
+                  "tier": "none",
+                  "deduct": 0,
+                  "tier_label": "无涉诉记录档",
+                  "when": "卖方不存在涉诉记录"
+                },
+                {
+                  "tier": "P1",
+                  "deduct": 2,
+                  "risk_level_on_hit": "high",
+                  "report_text": {
+                    "risk": "卖方存在未结重大诉讼或频繁诉讼。",
+                    "recommendation": "要求提供案件说明、裁判文书及风险应对材料。"
+                  },
+                  "tier_label": "重大或频繁涉诉档",
+                  "when": "卖方存在未结重大诉讼或频繁诉讼"
+                },
+                {
+                  "tier": "P2",
+                  "deduct": 1,
+                  "risk_level_on_hit": "medium",
+                  "report_text": {
+                    "risk": "卖方存在已结案轻微诉讼。",
+                    "recommendation": "要求提供裁判文书或结案证明。"
+                  },
+                  "tier_label": "已结轻微涉诉档",
+                  "when": "卖方仅存在已结案轻微诉讼"
+                },
+                {
+                  "tier": "fallback",
+                  "deduct": 1,
+                  "risk_level_on_hit": "medium",
+                  "report_text": {
+                    "risk": "卖方存在尚未完成分类的涉诉记录。",
+                    "recommendation": "核实案由、标的和结案状态。"
+                  },
+                  "tier_label": "待分类涉诉档",
+                  "when": "卖方存在尚未完成分类的涉诉记录"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "module_id": "M5",
+      "module_name": "合同条款风险审查",
+      "module_type": "scoring",
+      "max_score": 50,
+      "score_credits": [
+        {
+          "credit_id": "M5-UNENABLED-20",
+          "score": 20,
+          "reason": "采购V6.26本期未启用的M5规则固定视同满分",
+          "report_visibility": "strategy_only"
+        }
+      ],
+      "items": [
+        {
+          "item_id": "M5-P01",
+          "item_name": "甲方（我方）违约责任单一性",
+          "max_score": 6,
+          "aggregation": "subcheck_deduction_sum",
+          "report_group": "M5-P-A",
+          "report_group_name": "买方违约责任",
+          "subchecks": [
+            {
+              "subcheck_id": "M5-P01-01",
+              "subcheck_name": "甲方违约责任单一性分档",
+              "score_mode": "tiered",
+              "rule_type": "structured_semantic",
+              "fact_path": "purchase_buyer_liability.tier",
+              "deduction_cap": 6,
+              "veto": false,
+              "data_sources": [
+                "ocr"
+              ],
+              "domains": [
+                "liability_termination"
+              ],
+              "auto_check": "partial",
+              "evidence_required": true,
+              "risk_level_on_hit": "high",
+              "review_guidance": {
+                "instruction": "统计买方违约责任条款并判断是否仅保留逾期付款部分的同期银行存款利息。",
+                "criteria": [
+                  "仅一条且符合模板为compliant",
+                  "仅一条但使用LPR、贷款利息或含糊标准为attention",
+                  "两条及以上或存在额外比例赔偿、滞纳金叠加为high",
+                  "完全无买方违约责任为missing"
+                ]
+              },
+              "tiers": [
+                {
+                  "tier": "compliant",
+                  "deduct": 0,
+                  "tier_label": "买方责任合规档",
+                  "when": "买方违约责任仅一条，且仅为逾期付款部分的同期银行存款利息"
+                },
+                {
+                  "tier": "attention",
+                  "deduct": 3,
+                  "risk_level_on_hit": "medium",
+                  "report_text": {
+                    "risk": "买方违约责任计息标准偏离采购模板。",
+                    "recommendation": "仅保留逾期付款部分的同期银行存款利息。"
+                  },
+                  "tier_label": "买方责任关注档",
+                  "when": "买方违约责任仅一条，但使用LPR、贷款利息或其他含糊计息标准"
+                },
+                {
+                  "tier": "high",
+                  "deduct": 6,
+                  "risk_level_on_hit": "high",
+                  "report_text": {
+                    "risk": "买方承担多项或叠加违约责任。",
+                    "recommendation": "删除多余买方违约条款，仅保留采购模板约定。"
+                  },
+                  "tier_label": "买方责任叠加高风险档",
+                  "when": "买方违约责任达到两条及以上，或存在额外比例赔偿、滞纳金叠加"
+                },
+                {
+                  "tier": "missing",
+                  "deduct": 0,
+                  "show_when_zero": true,
+                  "risk_level_on_hit": "low",
+                  "report_text": {
+                    "risk": "合同未约定买方逾期付款责任。",
+                    "recommendation": "可按采购模板补充同期银行存款利息责任。"
+                  },
+                  "tier_label": "买方责任缺失档",
+                  "when": "合同完全未约定买方逾期付款责任"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "item_id": "M5-P02",
+          "item_name": "争议解决与管辖（诉讼）",
+          "max_score": 5,
+          "aggregation": "subcheck_deduction_sum",
+          "report_group": "M5-P-C",
+          "report_group_name": "争议解决",
+          "subchecks": [
+            {
+              "subcheck_id": "M5-P02-01",
+              "subcheck_name": "争议解决与管辖分档",
+              "score_mode": "tiered",
+              "rule_type": "keyword_semantic",
+              "fact_path": "purchase_dispute_resolution.tier",
+              "deduction_cap": 5,
+              "veto": false,
+              "data_sources": [
+                "ocr"
+              ],
+              "domains": [
+                "fees_dispute"
+              ],
+              "auto_check": "partial",
+              "evidence_required": true,
+              "risk_level_on_hit": "high",
+              "review_guidance": {
+                "instruction": "优先识别仲裁，再判断是否约定仅诉讼及买方所在地法院管辖。",
+                "criteria": [
+                  "仅诉讼且买方所在地为compliant",
+                  "无诉讼条款或仅协商为attention",
+                  "出现仲裁或诉讼管辖为卖方、被告、签订地等非买方所在地为non_compliant"
+                ]
+              },
+              "tiers": [
+                {
+                  "tier": "compliant",
+                  "deduct": 0,
+                  "tier_label": "买方管辖合规档",
+                  "when": "仅约定诉讼解决争议，且由买方所在地法院管辖"
+                },
+                {
+                  "tier": "attention",
+                  "deduct": 2,
+                  "risk_level_on_hit": "medium",
+                  "report_text": {
+                    "risk": "合同未明确诉讼管辖条款。",
+                    "recommendation": "约定任何一方均可向买方所在地法院提起诉讼。"
+                  },
+                  "tier_label": "管辖约定缺失档",
+                  "when": "未明确诉讼管辖条款，或仅约定协商解决"
+                },
+                {
+                  "tier": "non_compliant",
+                  "deduct": 5,
+                  "risk_level_on_hit": "high",
+                  "report_text": {
+                    "risk": "合同约定仲裁或非买方所在地管辖。",
+                    "recommendation": "删除仲裁并调整为买方所在地法院诉讼管辖。"
+                  },
+                  "tier_label": "管辖不合规档",
+                  "when": "约定仲裁，或约定卖方、被告、签订地等非买方所在地管辖"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "item_id": "M5-P03",
+          "item_name": "卖方逾期交货违约责任",
+          "max_score": 5,
+          "aggregation": "subcheck_deduction_sum",
+          "report_group": "M5-P-B",
+          "report_group_name": "卖方违约责任",
+          "subchecks": [
+            {
+              "subcheck_id": "M5-P03-01",
+              "subcheck_name": "迟延交货违约金",
+              "score_mode": "independent",
+              "rule_type": "numeric_semantic",
+              "fact_path": "purchase_delivery_liability.daily_penalty_noncompliant",
+              "deduct": 2,
+              "deduction_cap": 2,
+              "veto": false,
+              "data_sources": [
+                "ocr"
+              ],
+              "domains": [
+                "liability_termination"
+              ],
+              "auto_check": "partial",
+              "evidence_required": true,
+              "risk_level_on_hit": "medium",
+              "review_guidance": {
+                "instruction": "迟延交货违约金不是合同或订单总额的1%/日，或完全缺失时返回 true。"
+              },
+              "report_text": {
+                "risk": "卖方迟延交货违约金缺失或偏离模板。",
+                "recommendation": "按采购模板补充合同或订单总额1%/日的迟延违约金。"
+              },
+              "deduction_tier": "迟延交货责任偏离档",
+              "deduction_condition": "迟延交货违约金缺失，或不是合同或订单总额的1%/日"
+            },
+            {
+              "subcheck_id": "M5-P03-02",
+              "subcheck_name": "逾期15日解除权",
+              "score_mode": "independent",
+              "rule_type": "structured_semantic",
+              "fact_path": "purchase_delivery_liability.termination_right_incomplete",
+              "deduct": 2,
+              "deduction_cap": 2,
+              "veto": false,
+              "data_sources": [
+                "ocr"
+              ],
+              "domains": [
+                "liability_termination"
+              ],
+              "auto_check": "partial",
+              "evidence_required": true,
+              "risk_level_on_hit": "medium",
+              "review_guidance": {
+                "instruction": "未同时约定逾期15日买方解除权和超过违约金部分损失另行赔偿时返回 true。"
+              },
+              "report_text": {
+                "risk": "卖方逾期解除权或超损赔偿约定缺失。",
+                "recommendation": "补充逾期15日解除权及超过违约金部分损失另赔。"
+              },
+              "deduction_tier": "逾期解除责任缺失档",
+              "deduction_condition": "未同时约定逾期15日买方解除权和超过违约金部分损失另行赔偿"
+            },
+            {
+              "subcheck_id": "M5-P03-03",
+              "subcheck_name": "随货材料完整性",
+              "score_mode": "independent",
+              "rule_type": "missing_or_presence",
+              "fact_path": "purchase_delivery_liability.accompanying_materials_missing",
+              "deduct": 1,
+              "deduction_cap": 1,
+              "veto": false,
+              "data_sources": [
+                "ocr"
+              ],
+              "domains": [
+                "liability_termination"
+              ],
+              "auto_check": "yes",
+              "evidence_required": true,
+              "risk_level_on_hit": "low",
+              "review_guidance": {
+                "instruction": "交货义务未包含随货提交材料和文件时返回 true。"
+              },
+              "report_text": {
+                "risk": "随货材料约定缺失。",
+                "recommendation": "将随货提交的材料和文件纳入交货义务。"
+              },
+              "deduction_tier": "随货材料约定缺失档",
+              "deduction_condition": "交货义务未包含随货提交材料和文件"
+            }
+          ]
+        },
+        {
+          "item_id": "M5-P04",
+          "item_name": "卖方质量违约与赔偿",
+          "max_score": 5,
+          "aggregation": "subcheck_deduction_sum",
+          "report_group": "M5-P-B",
+          "report_group_name": "卖方违约责任",
+          "subchecks": [
+            {
+              "subcheck_id": "M5-P04-01",
+              "subcheck_name": "卖方质量违约分档",
+              "score_mode": "tiered",
+              "rule_type": "structured_semantic",
+              "fact_path": "purchase_quality_liability.tier",
+              "deduction_cap": 5,
+              "veto": false,
+              "data_sources": [
+                "ocr"
+              ],
+              "domains": [
+                "liability_termination"
+              ],
+              "auto_check": "partial",
+              "evidence_required": true,
+              "risk_level_on_hit": "high",
+              "review_guidance": {
+                "instruction": "分别检查30%质量违约金、1%不合格解除标准、退货或最终用户损失三项。",
+                "criteria": [
+                  "三项齐全为compliant",
+                  "任一项缺失为partial",
+                  "质量违约条款大面积缺失或无专条为missing"
+                ]
+              },
+              "tiers": [
+                {
+                  "tier": "compliant",
+                  "deduct": 0,
+                  "tier_label": "质量责任完整档",
+                  "when": "30%质量违约金、1%不合格解除标准及退货或最终用户损失责任三项齐全"
+                },
+                {
+                  "tier": "partial",
+                  "deduct": 3,
+                  "risk_level_on_hit": "medium",
+                  "report_text": {
+                    "risk": "卖方质量违约责任要素不完整。",
+                    "recommendation": "补齐30%违约金、1%解除标准和最终用户损失责任。"
+                  },
+                  "tier_label": "质量责任部分缺失档",
+                  "when": "30%质量违约金、1%不合格解除标准及退货或最终用户损失责任中任一项缺失"
+                },
+                {
+                  "tier": "missing",
+                  "deduct": 5,
+                  "risk_level_on_hit": "high",
+                  "report_text": {
+                    "risk": "卖方质量违约责任大面积缺失。",
+                    "recommendation": "按采购模板完整补充质量违约与赔偿条款。"
+                  },
+                  "tier_label": "质量责任严重缺失档",
+                  "when": "质量违约条款大面积缺失或没有质量违约专条"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "item_id": "M5-P05",
+          "item_name": "卖方单方终止违约责任",
+          "max_score": 2,
+          "aggregation": "subcheck_deduction_sum",
+          "report_group": "M5-P-B",
+          "report_group_name": "卖方违约责任",
+          "subchecks": [
+            {
+              "subcheck_id": "M5-P05-01",
+              "subcheck_name": "卖方单方终止违约金30%",
+              "score_mode": "independent",
+              "rule_type": "numeric_semantic",
+              "fact_path": "purchase_termination.penalty_noncompliant",
+              "deduct": 2,
+              "deduction_cap": 2,
+              "veto": false,
+              "data_sources": [
+                "ocr"
+              ],
+              "domains": [
+                "liability_termination"
+              ],
+              "auto_check": "partial",
+              "evidence_required": true,
+              "risk_level_on_hit": "medium",
+              "review_guidance": {
+                "instruction": "卖方单方终止合同或订单的违约金缺失或不是合同或订单总额30%时返回 true。"
+              },
+              "report_text": {
+                "risk": "卖方单方终止违约金缺失或偏离模板。",
+                "recommendation": "约定卖方单方终止时支付合同或订单总额30%的违约金。"
+              },
+              "deduction_tier": "单方终止责任偏离档",
+              "deduction_condition": "卖方单方终止合同或订单的违约金缺失，或不是合同或订单总额的30%"
+            }
+          ]
+        },
+        {
+          "item_id": "M5-P06",
+          "item_name": "卖方违约承担维权费用",
+          "max_score": 2,
+          "aggregation": "subcheck_deduction_sum",
+          "report_group": "M5-P-B",
+          "report_group_name": "卖方违约责任",
+          "subchecks": [
+            {
+              "subcheck_id": "M5-P06-01",
+              "subcheck_name": "卖方违约承担维权费用",
+              "score_mode": "independent",
+              "rule_type": "structured_semantic",
+              "fact_path": "purchase_enforcement_costs.seller_cost_clause_missing",
+              "deduct": 2,
+              "deduction_cap": 2,
+              "veto": false,
+              "data_sources": [
+                "ocr"
+              ],
+              "domains": [
+                "fees_dispute"
+              ],
+              "auto_check": "partial",
+              "evidence_required": true,
+              "risk_level_on_hit": "medium",
+              "review_guidance": {
+                "instruction": "卖方因迟延交货或质量违约导致买方维权时，未约定卖方承担诉讼、律师、鉴定、差旅、保全保险等费用时返回 true。"
+              },
+              "report_text": {
+                "risk": "卖方违约承担维权费用条款缺失。",
+                "recommendation": "补充卖方承担买方因其违约产生的合理维权费用。"
+              },
+              "deduction_tier": "维权费用责任缺失档",
+              "deduction_condition": "卖方违约导致买方维权时，未约定卖方承担诉讼、律师、鉴定、差旅、保全保险等费用"
+            }
+          ]
+        },
+        {
+          "item_id": "M5-P07",
+          "item_name": "争议前置协调程序",
+          "max_score": 3,
+          "aggregation": "subcheck_deduction_sum",
+          "report_group": "M5-P-C",
+          "report_group_name": "争议解决",
+          "subchecks": [
+            {
+              "subcheck_id": "M5-P07-01",
+              "subcheck_name": "争议前置协调程序分档",
+              "score_mode": "tiered",
+              "rule_type": "structured_semantic",
+              "fact_path": "purchase_dispute_coordination.tier",
+              "deduction_cap": 3,
+              "veto": false,
+              "data_sources": [
+                "ocr"
+              ],
+              "domains": [
+                "fees_dispute"
+              ],
+              "auto_check": "partial",
+              "evidence_required": true,
+              "risk_level_on_hit": "medium",
+              "review_guidance": {
+                "instruction": "检查纸质书面争议协调申请、六个月协调期、协调中心地址/联系人/电话三字段。",
+                "criteria": [
+                  "全部具备为compliant",
+                  "联系信息缺任一字段或期限含糊为partial",
+                  "无前置协调程序为missing"
+                ]
+              },
+              "tiers": [
+                {
+                  "tier": "compliant",
+                  "deduct": 0,
+                  "tier_label": "协调程序完整档",
+                  "when": "具备纸质书面协调申请、六个月协调期以及协调中心地址、联系人、电话"
+                },
+                {
+                  "tier": "partial",
+                  "deduct": 2,
+                  "risk_level_on_hit": "medium",
+                  "report_text": {
+                    "risk": "争议前置协调程序要素不完整。",
+                    "recommendation": "补充书面申请、六个月协调期及协调中心完整联系信息。"
+                  },
+                  "tier_label": "协调程序不完整档",
+                  "when": "协调中心地址、联系人、电话任一字段缺失，或协调期限表述含糊"
+                },
+                {
+                  "tier": "missing",
+                  "deduct": 3,
+                  "risk_level_on_hit": "medium",
+                  "report_text": {
+                    "risk": "争议前置协调程序缺失。",
+                    "recommendation": "按采购模板补充完整的争议前置协调程序。"
+                  },
+                  "tier_label": "协调程序缺失档",
+                  "when": "合同未约定争议前置协调程序"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "item_id": "M5-P08",
+          "item_name": "诉讼财产保全非现金担保（双方）",
+          "max_score": 2,
+          "aggregation": "subcheck_deduction_sum",
+          "report_group": "M5-P-C",
+          "report_group_name": "争议解决",
+          "subchecks": [
+            {
+              "subcheck_id": "M5-P08-01",
+              "subcheck_name": "诉讼财产保全非现金担保",
+              "score_mode": "independent",
+              "rule_type": "structured_semantic",
+              "fact_path": "purchase_preservation_security.bilateral_clause_missing",
+              "deduct": 2,
+              "deduction_cap": 2,
+              "veto": false,
+              "data_sources": [
+                "ocr"
+              ],
+              "domains": [
+                "fees_dispute"
+              ],
+              "auto_check": "partial",
+              "evidence_required": true,
+              "risk_level_on_hit": "medium",
+              "review_guidance": {
+                "instruction": "未约定买卖双方在诉前、诉中财产保全阶段均同意被保全人以第三方担保公司担保函等非现金担保解除保全，或仅为单方承诺时返回 true。"
+              },
+              "report_text": {
+                "risk": "财产保全非现金担保约定缺失或仅为单方口径。",
+                "recommendation": "补充买卖双方双向适用的第三方担保函解除财产保全条款。"
+              },
+              "deduction_tier": "非现金担保约定缺失档",
+              "deduction_condition": "未约定双方在诉前、诉中财产保全阶段均可用第三方担保函等非现金担保解除保全，或仅约定单方权利"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "module_id": "Z",
+      "module_name": "展示模块",
+      "module_type": "display",
+      "max_score": 0,
+      "items": [
+        {
+          "item_id": "Z1",
+          "item_name": "合同主体不一致风险",
+          "max_score": 0,
+          "aggregation": "subcheck_deduction_sum",
+          "subchecks": [
+            {
+              "subcheck_id": "Z1-01",
+              "subcheck_name": "主体不一致聚合展示",
+              "score_mode": "display_only",
+              "rule_type": "display_aggregation",
+              "display_binding": {
+                "kind": "subcheck_projection",
+                "source_subcheck_id": "M2-01-01"
+              },
+              "deduction_cap": 0,
+              "veto": false,
+              "data_sources": [],
+              "domains": [],
+              "auto_check": "yes",
+              "evidence_required": false
+            }
+          ]
+        },
+        {
+          "item_id": "Z2",
+          "item_name": "敏感词审查",
+          "max_score": 0,
+          "aggregation": "subcheck_deduction_sum",
+          "subchecks": [
+            {
+              "subcheck_id": "Z2-01",
+              "subcheck_name": "敏感词命中明细",
+              "score_mode": "display_only",
+              "rule_type": "display_aggregation",
+              "external_source": "sensitive_word_review",
+              "display_binding": {
+                "kind": "external_records",
+                "external_source": "sensitive_word_review"
+              },
+              "deduction_cap": 0,
+              "veto": false,
+              "data_sources": [
+                "sensitive_word_review"
+              ],
+              "domains": [],
+              "auto_check": "yes",
+              "evidence_required": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "module_id": "AX",
+      "module_name": "辅助核查",
+      "module_type": "display",
+      "max_score": 0,
+      "report_visibility": "hidden",
+      "items": [
+        {
+          "item_id": "AX-02",
+          "item_name": "签署主体与授权链",
+          "max_score": 0,
+          "aggregation": "subcheck_deduction_sum",
+          "subchecks": [
+            {
+              "subcheck_id": "AX-02-01",
+              "subcheck_name": "授权委托书",
+              "score_mode": "display_only",
+              "rule_type": "display_aggregation",
+              "deduction_cap": 0,
+              "veto": false,
+              "data_sources": [],
+              "domains": [],
+              "auto_check": "no",
+              "evidence_required": false
+            },
+            {
+              "subcheck_id": "AX-02-02",
+              "subcheck_name": "盖章主体一致性",
+              "score_mode": "display_only",
+              "rule_type": "display_aggregation",
+              "deduction_cap": 0,
+              "veto": false,
+              "data_sources": [],
+              "domains": [],
+              "auto_check": "no",
+              "evidence_required": false
+            }
+          ]
+        },
+        {
+          "item_id": "AX-03",
+          "item_name": "生效条件与附件效力",
+          "max_score": 0,
+          "aggregation": "subcheck_deduction_sum",
+          "subchecks": [
+            {
+              "subcheck_id": "AX-03-01",
+              "subcheck_name": "签字并盖章生效",
+              "score_mode": "display_only",
+              "rule_type": "display_aggregation",
+              "deduction_cap": 0,
+              "veto": false,
+              "data_sources": [],
+              "domains": [],
+              "auto_check": "no",
+              "evidence_required": false
+            },
+            {
+              "subcheck_id": "AX-03-02",
+              "subcheck_name": "签署页完整性",
+              "score_mode": "display_only",
+              "rule_type": "display_aggregation",
+              "deduction_cap": 0,
+              "veto": false,
+              "data_sources": [],
+              "domains": [],
+              "auto_check": "no",
+              "evidence_required": false
+            }
+          ]
+        },
+        {
+          "item_id": "AX-04",
+          "item_name": "合同语言与版本",
+          "max_score": 0,
+          "aggregation": "subcheck_deduction_sum",
+          "subchecks": [
+            {
+              "subcheck_id": "AX-04-01",
+              "subcheck_name": "语言版本一致性",
+              "score_mode": "display_only",
+              "rule_type": "display_aggregation",
+              "deduction_cap": 0,
+              "veto": false,
+              "data_sources": [],
+              "domains": [],
+              "auto_check": "no",
+              "evidence_required": false
+            }
+          ]
+        },
+        {
+          "item_id": "AX-05",
+          "item_name": "合同变更与补充协议",
+          "max_score": 0,
+          "aggregation": "subcheck_deduction_sum",
+          "subchecks": [
+            {
+              "subcheck_id": "AX-05-01",
+              "subcheck_name": "补充协议生效条件",
+              "score_mode": "display_only",
+              "rule_type": "display_aggregation",
+              "deduction_cap": 0,
+              "veto": false,
+              "data_sources": [],
+              "domains": [],
+              "auto_check": "no",
+              "evidence_required": false
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

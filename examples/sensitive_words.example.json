@@ -1,0 +1,6 @@
+{
+  "terms": [
+    {"keyword": "绝对禁止", "risk_type": "forbidden_phrase"},
+    {"keyword": "保证收益", "risk_type": "misleading_promise"}
+  ]
+}

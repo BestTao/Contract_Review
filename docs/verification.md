@@ -1,0 +1,54 @@
+# Verification record
+
+Date: 2026-12-18  
+Environment: Windows, Python 3.13.5, project-local virtualenv on D:.
+
+## Commands run
+
+1. `python -m pip install -e ".[dev]"` — succeeded in `.venv` on D:.
+2. `python -m pytest -q` — **28 passed** (one non-failing `fitz` deprecation warning).
+3. `python -m contract_review_app rules` — listed:
+   - `sales_v6_28_1020`
+   - `purchase_v6_26`
+4. `python -m contract_review_app review examples\demo_sales_contract.docx --spec sales_v6_28_1020 --mock-llm --quiet`
+   — exit 0, generated SQLite-backed job, Markdown report and HTML report.
+   The deliberate empty-fact Mock produced:
+   - `decision=needs_review`
+   - `score_is_final=false`
+   - `status=PARTIAL_SUCCESS`
+   - `uncertain_count=44`, `fact_gap_count=49`, `veto_count=0`
+   - reasons: `SCORE_NOT_FINAL`, `UNCERTAIN_SUBCHECKS`, `FACT_GAPS`,
+     `SENSITIVE_WORD_SCAN_INCOMPLETE`
+5. The test suite covers:
+   - two rule JSON files;
+   - LLM JSON parsing, settings, fake HTTP session model routing/auth header/
+     `response_format` fallback;
+   - configurable sensitive-word file catalog;
+   - seven MCP tools, start/next and deprecated synchronous `review_contract`;
+   - SQLite persistence across a fresh service instance;
+   - lease reissue, idempotent submit, conflicting submit rejection;
+   - tenant isolation;
+   - strict submit validation returning multiple errors without closing the task;
+   - derived risk findings, full appendix and item-level reconciliation fields;
+   - TTL cleanup removing the DB row and job directory;
+   - async background prepare/finalize;
+   - failed jobs return an explicit error rather than a polling `ready:false`;
+   - retry reset of an extraction task;
+   - Word/PDF report export;
+   - browser Base64 upload + asynchronous review polling;
+   - optional OCR provider integration on an image input (fake provider);
+   - optional external-facts provider after manifest assembly (fake provider);
+   - real loopback OpenAI-compatible HTTP endpoint through the full worker path;
+   - async HTTP `/api/review` with Mock LLM;
+   - Markdown-document input mode;
+   - loopback HTTP UI/API auth and MCP initialize.
+
+## Not tested
+
+- No real external LLM, OCR, sensitive-word provider or external-fact provider
+  was called.
+- No production-scale concurrency/performance or TLS deployment was tested.
+- Passing tests proves plumbing, persistence and gate behavior, not semantic
+  recall of a particular model.
+- A manual check with the official MCP Python client also succeeded for
+  `initialize`, `list_tools` (7 tools), and `call_tool(review_capabilities)`.
