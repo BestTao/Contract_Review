@@ -21,7 +21,16 @@ from contract_review_agent.runtime import AgentChatService
 
 
 class _TextMockLLM(MockLLMClient):
+    def __init__(self) -> None:
+        self.text_calls = []
+
     def complete_text(self, prompt: str, *, system: str | None = None) -> str:
+        return self.complete_messages(
+            [*([{"role": "system", "content": system}] if system else []), {"role": "user", "content": prompt}]
+        )
+
+    def complete_messages(self, messages: list[dict[str, str]], *, model: str | None = None) -> str:
+        self.text_calls.append(messages)
         return "这是基于审查结果的回答。"
 
 
@@ -54,6 +63,24 @@ def test_agent_chat_endpoint_upload_followup_and_reports(tmp_path: Path) -> None
     thread.start()
     base = f"http://127.0.0.1:{httpd.server_address[1]}"
     try:
+        general = requests.post(
+            base + "/api/agent/chat",
+            json={"message": "你好", "thread_id": "thread-1"},
+            timeout=30,
+        )
+        assert general.status_code == 200, general.text
+        assert general.json()["ok"] is True
+        assert general.json()["answer"] == "这是基于审查结果的回答。"
+        assert general.json().get("summary") is None
+        assert general.json().get("job_id") is None
+        general_followup = requests.post(
+            base + "/api/agent/chat",
+            json={"message": "介绍一下你能做什么", "thread_id": "thread-1"},
+            timeout=30,
+        )
+        assert general_followup.status_code == 200
+        assert len(general_followup.json()["answer"]) > 0
+
         first = requests.post(
             base + "/api/agent/chat",
             json={

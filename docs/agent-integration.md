@@ -79,20 +79,29 @@ LangGraph 线程状态；同一对话内的追问复用 summary，新对话生�
 
 `StateGraph(AgentState)` 节点：
 
-1. `route`：有文件和规则 → `review`；已有 summary → `answer`；信息不足 → `ask`。
+1. `route`：有文件 → `review`（缺规则名时 `ask`）；已有审查 summary → `answer`；
+   其他情况 → `chat`（普通对话）。
 2. `review`：调用 `ReviewGateway.review()`，由现有 7 工具服务和 worker 完成审查，
    保存 summary 和风险发现；随后清空一次性 `files`。
 3. `ask`：说明缺少文件或规则，不编造结果。
-4. `answer`：只用服务返回的 `summary / risk_findings` 调模型解释；不重新计算分数。
+4. `answer`：携带同一线程的历史消息和审查 `summary / risk_findings` 调模型解释；
+   涉及具体合同时只依据审查上下文，不重新计算分数。
+5. `chat`：没有上传文件、也没有审查结果时，直接调用同一个 LLM 进行正常对话
+   （问候、介绍能力、流程咨询、常识问答等），不强制要求先上传合同。
 
-基础模型调用复用 `CONTRACT_REVIEW_LLM_*` 配置，新增的只是 `complete_text` 对话方法。
+每次对话都会把 user/assistant 消息追加到当前线程的 `history`（保留最近 20 条）。
+聊天消息与审查结果保存在同一个 LangGraph checkpointer 中，新对话生成新 thread id。
+
+基础模型调用复用 `CONTRACT_REVIEW_LLM_*` 配置；`OpenAICompatibleLLM.complete_messages`
+用于多轮聊天，`complete_text` 保留为单轮快捷方法。
 当前用 LangGraph `MemorySaver` 保存在**当前进程内**的线程状态；重启后不会恢复聊天线程。
 要持久化多轮会话，把 `ContractReviewAgent(checkpointer=...)` 换成持久 checkpointer
 （如 SQLite/Postgres saver）即可，不需要改核心审查服务。
 
 ### 换模型 / 换 agent 框架
 
-- **只换对话模型**：实现 `contract_review_agent.model.AgentModel.explain(...)`，返回文本。
+- **只换对话模型**：实现 `contract_review_agent.model.AgentModel.chat(...)`，返回文本
+  （旧版 `explain(...)` 仍兼容）。
   默认 `OpenAIAgentModel` 使用同一个 OpenAI 兼容端点。
 - **换图/框架，但仍在 Python 进程内**：复用 `ReviewGateway` 协议和
   `LocalReviewGateway`（`contract_review_agent.gateway`），自己写状态机/ReAct/其它图；

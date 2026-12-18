@@ -94,7 +94,8 @@ Copy-Item .env.example .env
 ```
 
 浏览器打开 **<http://127.0.0.1:8765/>**，上传 `.docx` / 文字层 `.pdf`（或已配置 OCR 的图片），
-选择规则后直接提问。页面会展示结论卡片、风险发现，并可继续追问或打开报告。
+选择规则后直接提问。不传文件时也可以正常问候、询问系统能力或审查流程；上传合同后，
+页面会展示结论卡片、风险发现，并可继续追问或打开报告。同一对话保留最近多轮上下文。
 
 不装 `[agent]` 也能用：只用核心 MCP / CLI，或把 `SKILL.md` 交给别的 Agent 时，安装
 `pip install -e ".[dev]"` 即可，不需要 LangGraph。
@@ -153,7 +154,8 @@ review_contract  （弃用的一步式兼容入口）
   或受校验的 `file_url` / `file_urls`。
 - **复用 Skill**：把 [skills/contract-review-local/SKILL.md](skills/contract-review-local/SKILL.md)
   导入任何支持 `SKILL.md + MCP` 的 Agent，并给它以上 7 个工具即可；不依赖本项目的 LangGraph 层。
-- **自带 Agent**：`contract_review_agent` 是可选 LangGraph 薄适配层，提供 `review → explain → 追问`；
+- **自带 Agent**：`contract_review_agent` 是可选 LangGraph 薄适配层，支持普通多轮对话和
+  `review → explain → 追问`；
   核心服务、MCP 和 skill 都不依赖它。换其它框架、换模型或删除适配层的说明见
   [docs/agent-integration.md](docs/agent-integration.md)。
 

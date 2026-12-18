@@ -119,18 +119,13 @@ class OpenAICompatibleLLM:
                 raise
         raise LLMError(str(last_error) if last_error else "model call failed")
 
-    def complete_text(self, prompt: str, *, system: str | None = None) -> str:
+    def complete_messages(
+        self, messages: list[dict[str, str]], *, model: str | None = None
+    ) -> str:
         payload: dict[str, Any] = {
-            "model": self.settings.model,
+            "model": model or self.settings.model,
             "temperature": self.settings.temperature,
-            "messages": [
-                *(
-                    [{"role": "system", "content": system}]
-                    if system
-                    else []
-                ),
-                {"role": "user", "content": prompt},
-            ],
+            "messages": messages,
         }
         last_error: Exception | None = None
         for attempt in range(self.settings.max_retries + 1):
@@ -162,3 +157,14 @@ class OpenAICompatibleLLM:
                     continue
                 raise
         raise LLMError(str(last_error) if last_error else "model call failed")
+
+    def complete_text(self, prompt: str, *, system: str | None = None) -> str:
+        messages = [
+            *(
+                [{"role": "system", "content": system}]
+                if system
+                else []
+            ),
+            {"role": "user", "content": prompt},
+        ]
+        return self.complete_messages(messages)

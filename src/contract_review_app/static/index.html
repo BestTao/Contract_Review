@@ -307,7 +307,7 @@
           <label class="attach" title="添加合同文件" aria-label="添加合同文件">＋
             <input id="files" type="file" multiple accept=".docx,.pdf,.png,.jpg,.jpeg,.tif,.tiff,.bmp,.webp">
           </label>
-          <textarea id="message" rows="1" placeholder="上传合同后，直接问：请审查这份销售合同……"></textarea>
+          <textarea id="message" rows="1" placeholder="说你好、问一个问题，或上传合同后让我审查……"></textarea>
           <button class="send" id="send" type="button">发送 <span>↗</span></button>
         </div>
         <div class="composer-hint">
@@ -708,7 +708,7 @@ async function sendMessage() {
   state.files = [];
   renderFileChips();
   setBusy(true);
-  const loading = appendLoading(files.length ? "正在阅读合同、抽取事实并执行规则审查，请稍候…" : "正在结合审查结果思考…");
+  const loading = appendLoading(files.length ? "正在阅读合同、抽取事实并执行规则审查，请稍候…" : "正在思考并组织回答…");
   try {
     const encoded = [];
     for (const file of files) {

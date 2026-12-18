@@ -102,3 +102,31 @@ def test_http_client_complete_text_keeps_system_prompt() -> None:
     assert messages[0] == {"role": "system", "content": "你是合同审查助理"}
     assert messages[1] == {"role": "user", "content": "为什么待补审？"}
     assert "response_format" not in session.requests[0]["json"]
+
+
+def test_http_client_complete_messages_sends_full_history() -> None:
+    session = FakeSession(
+        [
+            FakeResponse(
+                200,
+                {"choices": [{"message": {"content": "还记得"}}]},
+            )
+        ]
+    )
+    client = OpenAICompatibleLLM(
+        LLMSettings(
+            base_url="https://model.example/v1",
+            api_key="test-key",
+            model="agent-model",
+            max_retries=0,
+        ),
+        session=session,
+    )
+    messages = [
+        {"role": "system", "content": "system"},
+        {"role": "user", "content": "你好"},
+        {"role": "assistant", "content": "你好！"},
+        {"role": "user", "content": "你是谁？"},
+    ]
+    assert client.complete_messages(messages) == "还记得"
+    assert session.requests[0]["json"]["messages"] == messages

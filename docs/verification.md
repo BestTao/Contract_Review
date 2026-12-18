@@ -44,6 +44,8 @@ Environment: Windows, Python 3.13.5, project-local virtualenv on D:.
    - agent dialogue text call keeps the system prompt and does not use JSON mode;
    - live chat endpoint upload -> LangGraph agent -> report endpoint (mock LLM);
    - “契察智能体” page brand, avatar image route and JS syntax check (separate Node `--check`).
+   - general chat without files, multi-turn history retention, and the boundary that contract
+     conclusions are still based on review results.
    - real loopback OpenAI-compatible HTTP endpoint through the full worker path;
    - async HTTP `/api/review` with Mock LLM;
    - Markdown-document input mode;
