@@ -4,69 +4,96 @@ import pytest
 
 pytest.importorskip("langgraph")
 
+from contract_review_app.auth import Identity
+from contract_review_app.config import DEFAULT_RULES_DIR
+from contract_review_app.review_service import ReviewJobService
 from contract_review_agent.graph import ContractReviewAgent
 
 
-class _FakeGateway:
-    def __init__(self) -> None:
-        self.calls = 0
+class _ScriptedModel:
+    """Scripted tool-calling model: proves the graph follows the LLM's decisions."""
 
-    def review(self, **kwargs):
-        self.calls += 1
-        return {
-            "ok": True,
-            "job_id": "job_test",
-            "summary": {
-                "decision": "needs_review",
-                "decision_label": "待补审/人工复核，不出通过结论",
-                "fact_gap_count": 2,
-                "uncertain_count": 1,
-            },
-            "risk_findings": [],
-        }
+    def __init__(self, responses: list[dict]) -> None:
+        self.responses = responses
+        self.calls: list[dict] = []
 
-
-class _FakeModel:
-    def __init__(self) -> None:
-        self.calls = []
-
-    def chat(self, question, *, history=None, summary=None, risk_findings=None):
+    def complete_chat(self, messages, *, tools=None, tool_choice=None, model=None, max_tokens=None):
         self.calls.append(
-            {"question": question, "history": list(history or []), "has_summary": summary is not None}
+            {"messages": [dict(item) for item in messages], "tools": [t["function"]["name"] for t in (tools or [])]}
         )
-        if summary is None:
-            return f"普通对话：{question}"
-        return f"{summary['decision_label']} | {question}"
+        return self.responses.pop(0)
 
 
-def test_langgraph_agent_reviews_and_keeps_followup_context() -> None:
-    gateway = _FakeGateway()
-    agent = ContractReviewAgent(gateway, _FakeModel())
-    state = agent.review(
-        ["contract.docx"],
-        "sales_v6_28_1020",
-        question="请审查",
-        thread_id="t1",
+def _service(tmp_path) -> ReviewJobService:
+    return ReviewJobService(workspace=tmp_path / "ws", rules_dir=DEFAULT_RULES_DIR)
+
+
+def _tool_call(name: str, arguments: dict, call_id: str = "call_1") -> dict:
+    import json
+    return {
+        "role": "assistant",
+        "content": "",
+        "tool_calls": [
+            {
+                "id": call_id,
+                "type": "function",
+                "function": {"name": name, "arguments": json.dumps(arguments, ensure_ascii=False)},
+            }
+        ],
+    }
+
+
+def test_model_decides_to_answer_directly_without_tools(tmp_path) -> None:
+    model = _ScriptedModel([
+        {"role": "assistant", "content": "你好，我是契察智能体。", "tool_calls": []}
+    ])
+    agent = ContractReviewAgent(_service(tmp_path), model, identity=Identity("t", "u"))
+    state = agent.chat("你好", thread_id="t1")
+    assert state["answer"] == "你好，我是契察智能体。"
+    assert state["tool_trace"] == []
+    assert set(model.calls[0]["tools"]) == {"review_capabilities", "review_contract", "review_result"}
+    assert any("你好" in str(m.get("content")) for m in model.calls[0]["messages"])
+
+
+def test_model_can_choose_review_capabilities_tool(tmp_path) -> None:
+    model = _ScriptedModel([
+        _tool_call("review_capabilities", {}),
+        {"role": "assistant", "content": "支持销售和采购规则。", "tool_calls": []},
+    ])
+    agent = ContractReviewAgent(_service(tmp_path), model, identity=Identity("t", "u"))
+    state = agent.chat("你们能审哪些合同？", thread_id="t2")
+    assert state["tool_trace"][0]["name"] == "review_capabilities"
+    assert state["answer"] == "支持销售和采购规则。"
+    # Second model call must include the tool result in the tool message.
+    assert any(m.get("role") == "tool" for m in model.calls[1]["messages"])
+
+
+def test_model_decides_to_review_uploaded_file(tmp_path) -> None:
+    from docx import Document
+
+    contract = tmp_path / "contract.docx"
+    doc = Document()
+    doc.add_paragraph("销售合同")
+    doc.add_paragraph("第一条 合同标的：设备。")
+    doc.save(contract)
+    model = _ScriptedModel([
+        _tool_call("review_contract", {"spec_name": "sales_v6_28_1020"}),
+        {"role": "assistant", "content": "已审查完成，结果为待补审。", "tool_calls": []},
+    ])
+    # Use a combined model: scripted for chat, MockLLMClient for extraction.
+    from contract_review_app.mock_llm import MockLLMClient
+
+    class _Combined(_ScriptedModel):
+        def __init__(self, responses):
+            super().__init__(responses)
+            self.mock = MockLLMClient()
+        def complete_json(self, prompt, tier="default"):
+            return self.mock.complete_json(prompt, tier)
+    combined = _Combined(model.responses)
+    agent = ContractReviewAgent(_service(tmp_path), combined, identity=Identity("t", "u"))
+    state = agent.chat(
+        "请审查这份合同", file_paths=[str(contract)], file_names=["contract.docx"], thread_id="t3"
     )
-    assert state["answer"].startswith("待补审/人工复核")
-    assert gateway.calls == 1
-
-    followup = agent.ask("为什么还不能签？", thread_id="t1")
-    assert "为什么还不能签？" in followup["answer"]
-    assert gateway.calls == 1
-    assert len(agent.model.calls[-1]["history"]) >= 2
-    assert agent.model.calls[-1]["has_summary"] is True
-
-
-def test_langgraph_agent_handles_general_chat_without_files() -> None:
-    model = _FakeModel()
-    agent = ContractReviewAgent(_FakeGateway(), model)
-    state = agent.ask("你好", thread_id="t2")
-    assert state["answer"] == "普通对话：你好"
-    assert state.get("summary") is None
-    second = agent.ask("你是谁？", thread_id="t2")
-    assert second["answer"] == "普通对话：你是谁？"
-    assert model.calls[-1]["history"] == [
-        {"role": "user", "content": "你好"},
-        {"role": "assistant", "content": "普通对话：你好"},
-    ]
+    assert state["summary"]["decision"] == "needs_review"
+    assert state["tool_trace"][0]["name"] == "review_contract"
+    assert state["job_id"]

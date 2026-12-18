@@ -665,6 +665,12 @@ function appendAssistantMessage(answer, data, includeSummary) {
   if (includeSummary && data && data.summary) {
     bubble.appendChild(buildSummaryCard(data.summary, data.risk_findings || [], data.job_id));
   }
+  if (data && Array.isArray(data.tool_trace) && data.tool_trace.length) {
+    const trace = document.createElement("div");
+    trace.className = "msg-meta";
+    trace.textContent = "已调用工具：" + data.tool_trace.map(item => item.name).join(" → ");
+    bubble.appendChild(trace);
+  }
   const meta = document.createElement("div");
   meta.className = "msg-meta";
   meta.textContent = nowLabel() + " · 契察";

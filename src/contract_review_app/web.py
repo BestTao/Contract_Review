@@ -530,6 +530,10 @@ def build_handler(app: WebApp) -> type[BaseHTTPRequestHandler]:
                         "summary": state.get("summary"),
                         "risk_findings": state.get("risk_findings") or [],
                         "job_id": state.get("job_id"),
+                        "tool_trace": [
+                            {"name": item.get("name"), "ok": item.get("ok")}
+                            for item in (state.get("tool_trace") or [])
+                        ],
                         "error": state.get("error"),
                     },
                 )

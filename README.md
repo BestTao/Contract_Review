@@ -154,8 +154,9 @@ review_contract  （弃用的一步式兼容入口）
   或受校验的 `file_url` / `file_urls`。
 - **复用 Skill**：把 [skills/contract-review-local/SKILL.md](skills/contract-review-local/SKILL.md)
   导入任何支持 `SKILL.md + MCP` 的 Agent，并给它以上 7 个工具即可；不依赖本项目的 LangGraph 层。
-- **自带 Agent**：`contract_review_agent` 是可选 LangGraph 薄适配层，支持普通多轮对话和
-  `review → explain → 追问`；
+- **自带 Agent**：`contract_review_agent` 是可选 LangGraph 工具调用 Agent：由模型自行
+  决定直接回答还是调用 `review_capabilities` / `review_contract` / `review_result`，
+  再把工具结果交回模型继续推理；支持普通多轮对话与审查追问；
   核心服务、MCP 和 skill 都不依赖它。换其它框架、换模型或删除适配层的说明见
   [docs/agent-integration.md](docs/agent-integration.md)。
 

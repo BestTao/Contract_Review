@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import shutil
 import threading
+import uuid
+from pathlib import Path
 from typing import Any, Callable
 
 from contract_review_app.auth import Identity
@@ -8,7 +11,6 @@ from contract_review_app.config import DEFAULT_SPEC_NAME, LLMSettings
 from contract_review_app.llm import LLMClient, OpenAICompatibleLLM
 from contract_review_app.review_service import ReviewJobService
 
-from .gateway import LocalReviewGateway
 from .graph import ContractReviewAgent
 from .model import OpenAIAgentModel
 
@@ -44,8 +46,11 @@ class AgentChatService:
                 if self.llm_factory is not None
                 else OpenAICompatibleLLM(LLMSettings.from_env())
             )
-            gateway = LocalReviewGateway(self.service, llm, identity=identity)
-            agent = ContractReviewAgent(gateway, OpenAIAgentModel(llm))
+            agent = ContractReviewAgent(
+                self.service,
+                OpenAIAgentModel(llm),
+                identity=identity,
+            )
             self._agents[key] = agent
             return agent
 
@@ -62,16 +67,39 @@ class AgentChatService:
     ) -> dict[str, Any]:
         agent = self._agent_for(identity)
         namespaced_thread = f"{identity.owner_key}:{thread_id}"
+        # Uploaded files are copied into a per-thread session directory so the
+        # model can reference them by file_id in later turns. Raw host paths
+        # never enter the model context.
+        stored_paths: list[str] = []
+        stored_names: list[str] = []
         if file_paths:
-            return agent.review(
-                list(file_paths),
-                spec_name or DEFAULT_SPEC_NAME,
-                question=message or "请解释审查结论、主要风险和下一步建议。",
-                external_facts=external_facts,
-                contract_id=contract_id,
-                thread_id=namespaced_thread,
+            session_dir = (
+                self.service.workspace / "agent_sessions" / uuid.uuid5(
+                    uuid.NAMESPACE_URL, namespaced_thread
+                ).hex
             )
-        return agent.ask(
-            message or "请解释审查结果、未判定事项和下一步建议。",
+            session_dir.mkdir(parents=True, exist_ok=True)
+            for index, raw in enumerate(file_paths):
+                source = Path(raw)
+                original = source.name
+                parts = original.split("_", 1)
+                display_name = (
+                    parts[1]
+                    if len(parts) == 2 and len(parts[0]) == 32
+                    else original
+                )
+                target = session_dir / f"{uuid.uuid4().hex}_{display_name}"
+                shutil.copy2(source, target)
+                stored_paths.append(str(target))
+                stored_names.append(display_name)
+        state = agent.chat(
+            message or "",
+            file_paths=stored_paths or None,
+            file_names=stored_names or None,
+            spec_name=spec_name or DEFAULT_SPEC_NAME,
+            external_facts=external_facts,
+            contract_id=contract_id,
             thread_id=namespaced_thread,
         )
+        state["ok"] = not state.get("error")
+        return state

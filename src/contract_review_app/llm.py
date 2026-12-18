@@ -119,14 +119,32 @@ class OpenAICompatibleLLM:
                 raise
         raise LLMError(str(last_error) if last_error else "model call failed")
 
-    def complete_messages(
-        self, messages: list[dict[str, str]], *, model: str | None = None
-    ) -> str:
+    def complete_chat(
+        self,
+        messages: list[dict[str, Any]],
+        *,
+        tools: list[dict[str, Any]] | None = None,
+        tool_choice: str | None = "auto",
+        model: str | None = None,
+        max_tokens: int | None = None,
+    ) -> dict[str, Any]:
+        """Call chat-completions and return a normalized assistant message.
+
+        The returned message always has ``role='assistant'``, string
+        ``content`` and a ``tool_calls`` list (possibly empty). Tool calls are
+        requested by the model through the OpenAI function-calling protocol;
+        the client never decides which tool to run.
+        """
         payload: dict[str, Any] = {
             "model": model or self.settings.model,
             "temperature": self.settings.temperature,
             "messages": messages,
         }
+        if tools:
+            payload["tools"] = tools
+            payload["tool_choice"] = tool_choice or "auto"
+        if max_tokens:
+            payload["max_tokens"] = max_tokens
         last_error: Exception | None = None
         for attempt in range(self.settings.max_retries + 1):
             try:
@@ -144,12 +162,55 @@ class OpenAICompatibleLLM:
                     )
                 try:
                     data = response.json()
-                    content = data["choices"][0]["message"]["content"]
+                    raw_message = data["choices"][0]["message"]
                 except (ValueError, KeyError, IndexError, TypeError) as exc:
                     raise LLMResponseError("response is not OpenAI chat-completions shaped") from exc
-                if not isinstance(content, str) or not content.strip():
-                    raise LLMResponseError("model returned empty text")
-                return content.strip()
+                content = raw_message.get("content")
+                if content is None:
+                    content = ""
+                if not isinstance(content, str):
+                    content = str(content)
+                normalized_calls: list[dict[str, Any]] = []
+                for index, call in enumerate(raw_message.get("tool_calls") or []):
+                    if not isinstance(call, dict):
+                        continue
+                    function = call.get("function") or {}
+                    arguments = function.get("arguments", "{}")
+                    if not isinstance(arguments, str):
+                        arguments = json.dumps(arguments, ensure_ascii=False)
+                    name = function.get("name")
+                    if not isinstance(name, str) or not name:
+                        continue
+                    normalized_calls.append(
+                        {
+                            "id": call.get("id") or f"call_{attempt}_{index}",
+                            "type": "function",
+                            "function": {"name": name, "arguments": arguments},
+                        }
+                    )
+                if not normalized_calls:
+                    legacy_call = raw_message.get("function_call")
+                    if isinstance(legacy_call, dict) and legacy_call.get("name"):
+                        arguments = legacy_call.get("arguments", "{}")
+                        if not isinstance(arguments, str):
+                            arguments = json.dumps(arguments, ensure_ascii=False)
+                        normalized_calls.append(
+                            {
+                                "id": f"call_{attempt}_legacy",
+                                "type": "function",
+                                "function": {
+                                    "name": legacy_call["name"],
+                                    "arguments": arguments,
+                                },
+                            }
+                        )
+                if not content.strip() and not normalized_calls:
+                    raise LLMResponseError("model returned neither text nor tool calls")
+                return {
+                    "role": "assistant",
+                    "content": content.strip(),
+                    "tool_calls": normalized_calls,
+                }
             except (LLMRequestError, LLMResponseError) as exc:
                 last_error = exc
                 if attempt < self.settings.max_retries:
@@ -157,6 +218,12 @@ class OpenAICompatibleLLM:
                     continue
                 raise
         raise LLMError(str(last_error) if last_error else "model call failed")
+
+    def complete_messages(
+        self, messages: list[dict[str, Any]], *, model: str | None = None
+    ) -> str:
+        message = self.complete_chat(messages, model=model)
+        return str(message.get("content") or "")
 
     def complete_text(self, prompt: str, *, system: str | None = None) -> str:
         messages = [

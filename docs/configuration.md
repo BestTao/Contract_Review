@@ -212,7 +212,7 @@ HTTP API：
 
 `[agent]` 只增加 `langgraph`，核心服务、MCP、UI 和 skill 都不依赖它。多轮对话：
 `python -m contract_review_agent chat --files ... --spec ... --thread-id demo`。
-换其它 Agent 时可直接用 MCP + `SKILL.md`，或复用 `ReviewGateway` 自己写图。详见
+换其它 Agent 时可直接用 MCP + `SKILL.md`，或复用服务接口自己写图。详见
 [agent-integration.md](agent-integration.md)。
 
 ## 5. 运行前自检清单

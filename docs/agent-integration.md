@@ -71,38 +71,49 @@
 
 打开 `http://127.0.0.1:8765/`。页面调用 `POST /api/agent/chat`（上传 Base64 文件、
 `thread_id`、`spec_name`），服务端用 `AgentChatService` 为每个身份维护独立的
-LangGraph 线程状态；同一对话内的追问复用 summary，新对话生成新 thread id。
+LangGraph 线程状态；同一对话内的追问携带已记录的 summary 与风险发现，新对话生成新 thread id。
 
 离线验证：加 `--mock-llm`。它不会给出真实审查结论。
 
-### 当前 LangGraph 图
+### 当前 LangGraph 图：LLM 自主决定是否调用工具
+
+这是真正的 **LLM tool-calling agent loop**，没有按关键词硬编码的路由。模型收到
+OpenAI function-calling 格式的工具定义和对话上下文，自己决定直接回答还是调用工具；
+工具执行结果以 `role=tool` 消息回传，模型再决定下一步，直到给出最终回答或达到
+`MAX_TOOL_STEPS=8` 上限。
 
 `StateGraph(AgentState)` 节点：
 
-1. `route`：有文件 → `review`（缺规则名时 `ask`）；已有审查 summary → `answer`；
-   其他情况 → `chat`（普通对话）。
-2. `review`：调用 `ReviewGateway.review()`，由现有 7 工具服务和 worker 完成审查，
-   保存 summary 和风险发现；随后清空一次性 `files`。
-3. `ask`：说明缺少文件或规则，不编造结果。
-4. `answer`：携带同一线程的历史消息和审查 `summary / risk_findings` 调模型解释；
-   涉及具体合同时只依据审查上下文，不重新计算分数。
-5. `chat`：没有上传文件、也没有审查结果时，直接调用同一个 LLM 进行正常对话
-   （问候、介绍能力、流程咨询、常识问答等），不强制要求先上传合同。
+1. `begin`：把用户消息、会话中已上传文件列表（只给 `file_id`/文件名，不暴露本机路径）
+   和本轮选择追加到会话 `messages`；保留上一轮的审查上下文。
+2. `agent`：调用 `model.complete_chat(messages, tools=真实 MCP 工具 schema, tool_choice="auto")`。
+   模型返回纯文本 → 直接结束；返回 `tool_calls` → 进入 `tools`。
+3. `tools`：执行模型选中的工具。聊天模型可用的工具来自同一套 MCP 工具定义：
+   - `review_capabilities`：查询规则与能力；
+   - `review_contract`：对当前会话已上传的合同执行完整审查并返回 summary / 风险发现；
+   - `review_result`：读取已有审查结果（`job_id` 可省略，使用当前会话任务）。
+   文件引用按 `file_id` 解析到本会话的副本目录，不能访问任意主机路径。
+4. 工具结果写入状态和 `role=tool` 消息后回到 `agent`，由模型继续推理。
+5. `finish`：保存最终回答、审查摘要和风险发现；会话历史只保留文本消息和压缩后的审查
+   上下文（最近 24 条），避免把工具大段输出无限带入下一轮。
 
-每次对话都会把 user/assistant 消息追加到当前线程的 `history`（保留最近 20 条）。
-聊天消息与审查结果保存在同一个 LangGraph checkpointer 中，新对话生成新 thread id。
+工具调用结果和思考链不会替代服务端结论：具体审查仍由现有服务执行，模型只负责决定
+是否调用、如何解释和怎么回答。`review_start/review_next_task/review_submit/review_finalize`
+仍是完整可用的外部 MCP 工具，由 `LocalWorker` 或外部 Agent 驱动。
 
-基础模型调用复用 `CONTRACT_REVIEW_LLM_*` 配置；`OpenAICompatibleLLM.complete_messages`
-用于多轮聊天，`complete_text` 保留为单轮快捷方法。
+每次对话的 user/assistant 消息和审查上下文保存在同一个 LangGraph checkpointer 中，
+新对话生成新 thread id。基础模型调用复用 `CONTRACT_REVIEW_LLM_*` 配置；
+`OpenAICompatibleLLM.complete_chat` 是工具调用入口，`complete_messages` 是纯文本快捷入口。
 当前用 LangGraph `MemorySaver` 保存在**当前进程内**的线程状态；重启后不会恢复聊天线程。
 要持久化多轮会话，把 `ContractReviewAgent(checkpointer=...)` 换成持久 checkpointer
 （如 SQLite/Postgres saver）即可，不需要改核心审查服务。
 
 ### 换模型 / 换 agent 框架
 
-- **只换对话模型**：实现 `contract_review_agent.model.AgentModel.chat(...)`，返回文本
-  （旧版 `explain(...)` 仍兼容）。
-  默认 `OpenAIAgentModel` 使用同一个 OpenAI 兼容端点。
+- **只换对话模型**：实现 `contract_review_agent.model.ChatModel.complete_chat(...)`，
+  接收 OpenAI 风格 `messages` 和 `tools`，返回 `{"role":"assistant","content":...,
+  "tool_calls":[...]}`。默认 `OpenAIAgentModel` 使用同一个 OpenAI 兼容端点。
+  旧版纯文本 `AgentModel.chat(...)` 仍保留为兼容接口。
 - **换图/框架，但仍在 Python 进程内**：复用 `ReviewGateway` 协议和
   `LocalReviewGateway`（`contract_review_agent.gateway`），自己写状态机/ReAct/其它图；
   它不含 LangGraph 代码。
@@ -112,12 +123,14 @@ LangGraph 线程状态；同一对话内的追问复用 summary，新对话生�
 
 ## 3. 边界和下一步
 
-这是**最小有边界 Agent POC**，不是自主规划平台：
+这是**有边界的工具调用 Agent**，不是无限自主的通用平台：
 
-- 没有 shell、任意 HTTP、自动改价/改分或自主改写合同工具；
+- 工具白名单固定为 `review_capabilities` / `review_contract` / `review_result`；没有 shell、任意 HTTP、自动改价/改分或自主改写合同工具；
 - 只做规则预筛解释和对话，不出法律终审意见；
 - 人工修订/审批流、持久会话 checkpointer、多 Agent 协作未包含；
-- 真实 LLM 的工具/回答质量尚未做真实合同评测。
+- 已在真实内网 OpenAI 兼容模型上验证：问候不调用工具、能力问题调用
+  `review_capabilities`、上传合同后调用 `review_contract`、追问直接基于审查上下文回答；
+  生产前仍建议用自有合同做质量评测。
 
 建议后续按“换框架成本最低”的顺序做：
 

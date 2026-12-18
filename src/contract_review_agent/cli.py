@@ -19,7 +19,6 @@ from contract_review_app.llm import OpenAICompatibleLLM
 from contract_review_app.mock_llm import MockLLMClient
 from contract_review_app.review_service import ReviewJobService
 
-from .gateway import LocalReviewGateway
 from .graph import ContractReviewAgent
 from .model import MockAgentModel, OpenAIAgentModel
 
@@ -49,8 +48,7 @@ def _build_agent(args: argparse.Namespace) -> ContractReviewAgent:
         LLMSettings.from_env()
     )
     model = MockAgentModel() if args.mock_llm else OpenAIAgentModel(llm)
-    gateway = LocalReviewGateway(service, llm, identity=_identity())
-    return ContractReviewAgent(gateway, model)
+    return ContractReviewAgent(service, model, identity=_identity())
 
 
 def _external_facts(path: str | None) -> dict | None:
@@ -84,7 +82,7 @@ def _cmd_review(args: argparse.Namespace) -> int:
 
 def _cmd_chat(args: argparse.Namespace) -> int:
     agent = _build_agent(args)
-    print("合同审查 Agent（输入 exit 退出）。先填写合同后开始第一轮。")
+    print("契察智能体（输入 exit 退出）。可以直接聊天，也可以上传合同后让我审查。")
     first = True
     while True:
         try:
@@ -96,10 +94,10 @@ def _cmd_chat(args: argparse.Namespace) -> int:
         if question.lower() in {"exit", "quit"}:
             break
         if first and args.files:
-            state = agent.review(
-                args.files,
-                args.spec or DEFAULT_SPEC_NAME,
-                question=question,
+            state = agent.chat(
+                question,
+                file_paths=args.files,
+                spec_name=args.spec or DEFAULT_SPEC_NAME,
                 external_facts=_external_facts(args.external_facts),
                 thread_id=args.thread_id,
             )
