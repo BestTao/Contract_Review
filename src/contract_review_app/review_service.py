@@ -187,7 +187,7 @@ class ReviewJobService:
         return {
             "ok": True,
             "name": "contract-review-service",
-            "version": "0.4.0",
+            "version": "0.5.0",
             "default_spec": DEFAULT_SPEC_NAME,
             "rules": self.list_rules(),
             "flow": [
@@ -203,7 +203,7 @@ class ReviewJobService:
                 "review_contract (deprecated one-step entry; default async, optional wait_seconds)",
             ],
             "limits": [
-                "v0.4 accepts Chinese .docx, text-layer .pdf, markdown documents, images with OCR, or public HTTP(S) URLs.",
+                "v0.5 accepts Chinese .docx, text-layer .pdf, markdown documents, images with OCR, or public HTTP(S) URLs.",
                 "OCR uses an optional generic HTTP gateway (CONTRACT_REVIEW_OCR_URL) or caller-supplied Markdown; external facts use external_facts.",
                 "LLM, sensitive-word dictionary and external facts are configured by the caller/deployment.",
                 "Rule-engine output is pre-screening, not a legal opinion or final approval.",

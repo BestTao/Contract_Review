@@ -5,8 +5,8 @@ Environment: Windows, Python 3.13.5, project-local virtualenv on D:.
 
 ## Commands run
 
-1. `python -m pip install -e ".[dev]"` — succeeded in `.venv` on D:.
-2. `python -m pytest -q` — **28 passed** (one non-failing `fitz` deprecation warning).
+1. `python -m pip install -e ".[dev,agent]"` — succeeded in `.venv` on D:.
+2. `python -m pytest -q` — **31 passed** (one non-failing `fitz` deprecation warning).
 3. `python -m contract_review_app rules` — listed:
    - `sales_v6_28_1020`
    - `purchase_v6_26`
@@ -38,6 +38,9 @@ Environment: Windows, Python 3.13.5, project-local virtualenv on D:.
    - browser Base64 upload + asynchronous review polling;
    - optional OCR provider integration on an image input (fake provider);
    - optional external-facts provider after manifest assembly (fake provider);
+   - LangGraph review + same-thread follow-up + missing-file ask;
+   - optional LangGraph CLI smoke with mock LLM;
+   - agent dialogue text call keeps the system prompt and does not use JSON mode;
    - real loopback OpenAI-compatible HTTP endpoint through the full worker path;
    - async HTTP `/api/review` with Mock LLM;
    - Markdown-document input mode;

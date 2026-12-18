@@ -34,6 +34,7 @@
 | 本地界面 | `serve` 提供浏览器上传、任务进度、结果查看和报告打开 |
 | 报告 | Markdown + 独立 HTML + Word (.docx) + PDF |
 | 敏感词、外部事实、LLM | 都通过接口/配置注入，不在代码中固化真实数据源 |
+| 可选 Agent | `contract_review_agent` 用 LangGraph 做“审查 → 解释 → 追问”的最小有边界 Agent；不安装 `[agent]` 时核心服务和 skill 完全不受影响 |
 
 OCR 引擎和外部事实查询服务**不在本仓库内**，但提供可选 HTTP OCR 网关适配器：
 设置 `CONTRACT_REVIEW_OCR_URL` 后，扫描 PDF/图片会发送到该网关并接收 Markdown；
@@ -199,6 +200,22 @@ $env:CONTRACT_REVIEW_API_TOKENS='{"local-token":{"tenant":"demo","user":"alice"}
 HTML 是自包含页面，含结论、计数、阻断原因、否决项、事实缺口和全部模块明细。
 两者都把门禁结论放在前面；上游明细中的候选分/风险等级不能脱离 `score_is_final` 解读。
 
+## 可选 LangGraph Agent
+
+核心服务和 skill 不依赖 LangGraph。需要本仓库自带对话 Agent 时：
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -e ".[agent]"
+.\.venv\Scripts\python.exe -m contract_review_agent review `
+  --files .\examples\demo_sales_contract.docx `
+  --spec sales_v6_28_1020 --question "请解释审查结论和风险"
+```
+
+它是独立的 `src/contract_review_agent/` 薄适配层：`route → review → answer`，追问复用
+同一线程的 summary（进程内 `MemorySaver`）。`ReviewGateway` 是框架无关接口；只装核心或
+换其它 Agent 时，直接连 MCP + skill，或复用 gateway 自己写图。详见
+[docs/agent-integration.md](docs/agent-integration.md)。
+
 ## 测试与清理
 
 ```powershell
@@ -226,11 +243,12 @@ HTML 是自包含页面，含结论、计数、阻断原因、否决项、事实
 
 ```text
 src/contract_review_app/    应用层：7 工具服务、SQLite store、LLM、worker、web/UI
+src/contract_review_agent/  可选 LangGraph Agent 适配层（不装 [agent] 不导入）
 src/contract_mcp/           上游审查核心：规则、上下文、事实、评分、报告、扫描
 rules/                      两份当前规则（draft）
 tests/                      离线测试
 examples/                   虚构演示合同
-docs/                       架构、数据源接口、验证记录
+docs/                       配置、架构、数据源接口、Agent 集成、验证记录
 skills/                     七工具调用约束
 scripts/                   清理和公开前安全检查
 NOTICE.md                   代码/规则权属提示

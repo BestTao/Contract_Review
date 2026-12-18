@@ -195,6 +195,20 @@ HTTP API：
 技能不直接连接 OCR 或外部事实服务；它只调用本项目的 MCP 工具。OCR 网关和外部事实
 适配器由服务部署方配置/提供。
 
+### 4.1 可选 LangGraph Agent
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -e ".[agent]"
+.\.venv\Scripts\python.exe -m contract_review_agent review `
+  --files .\examples\demo_sales_contract.docx --spec sales_v6_28_1020 `
+  --question "请解释审查结论和主要风险"
+```
+
+`[agent]` 只增加 `langgraph`，核心服务、MCP、UI 和 skill 都不依赖它。多轮对话：
+`python -m contract_review_agent chat --files ... --spec ... --thread-id demo`。
+换其它 Agent 时可直接用 MCP + `SKILL.md`，或复用 `ReviewGateway` 自己写图。详见
+[agent-integration.md](agent-integration.md)。
+
 ## 5. 运行前自检清单
 
 - [ ] 已复制 `.env.example` 为 `.env` 并填写 LLM 配置（或明确使用 `--mock-llm` 验证链路）

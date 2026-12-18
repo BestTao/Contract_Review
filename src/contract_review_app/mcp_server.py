@@ -384,7 +384,7 @@ def build_server(
         ),
     ]
     server = JsonRpcMcpServer(
-        server_name="contract-review-service", version="0.4.0", tools=tools
+        server_name="contract-review-service", version="0.5.0", tools=tools
     )
     server.review_service = service  # type: ignore[attr-defined]
     server.review_workspace = workspace  # type: ignore[attr-defined]

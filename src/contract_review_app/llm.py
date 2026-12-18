@@ -118,3 +118,47 @@ class OpenAICompatibleLLM:
                     continue
                 raise
         raise LLMError(str(last_error) if last_error else "model call failed")
+
+    def complete_text(self, prompt: str, *, system: str | None = None) -> str:
+        payload: dict[str, Any] = {
+            "model": self.settings.model,
+            "temperature": self.settings.temperature,
+            "messages": [
+                *(
+                    [{"role": "system", "content": system}]
+                    if system
+                    else []
+                ),
+                {"role": "user", "content": prompt},
+            ],
+        }
+        last_error: Exception | None = None
+        for attempt in range(self.settings.max_retries + 1):
+            try:
+                try:
+                    response = self._session.post(
+                        self._endpoint,
+                        json=payload,
+                        timeout=self.settings.timeout_seconds,
+                    )
+                except requests.RequestException as exc:
+                    raise LLMRequestError(f"model request failed: {exc}") from exc
+                if response.status_code >= 400:
+                    raise LLMRequestError(
+                        f"model returned HTTP {response.status_code}: {response.text[:500]}"
+                    )
+                try:
+                    data = response.json()
+                    content = data["choices"][0]["message"]["content"]
+                except (ValueError, KeyError, IndexError, TypeError) as exc:
+                    raise LLMResponseError("response is not OpenAI chat-completions shaped") from exc
+                if not isinstance(content, str) or not content.strip():
+                    raise LLMResponseError("model returned empty text")
+                return content.strip()
+            except (LLMRequestError, LLMResponseError) as exc:
+                last_error = exc
+                if attempt < self.settings.max_retries:
+                    time.sleep(min(2**attempt, 5))
+                    continue
+                raise
+        raise LLMError(str(last_error) if last_error else "model call failed")

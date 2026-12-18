@@ -156,7 +156,7 @@ def build_handler(app: WebApp) -> type[BaseHTTPRequestHandler]:
             if path == "/health":
                 self._json(
                     HTTPStatus.OK,
-                    {"ok": True, "service": "contract-review-service", "version": "0.4.0"},
+                    {"ok": True, "service": "contract-review-service", "version": "0.5.0"},
                 )
                 return
             if path == "/api/capabilities":

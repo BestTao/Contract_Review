@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "contract-review-starter"
-version = "0.4.0"
+version = "0.5.0"
 description = "A runnable, self-contained contract review service with persistent seven-tool MCP workflow."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -20,13 +20,15 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
+agent = ["langgraph>=0.2"]
 
 [project.scripts]
 contract-review = "contract_review_app.cli:main"
+contract-review-agent = "contract_review_agent.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["contract_review_app*", "contract_mcp*"]
+include = ["contract_review_app*", "contract_mcp*", "contract_review_agent*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

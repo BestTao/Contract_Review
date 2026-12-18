@@ -76,3 +76,29 @@ def test_http_client_falls_back_without_json_mode_on_400() -> None:
     assert "response_format" in session.requests[0]["json"]
     assert "response_format" not in session.requests[1]["json"]
     assert "Authorization" not in session.headers
+
+
+def test_http_client_complete_text_keeps_system_prompt() -> None:
+    session = FakeSession(
+        [
+            FakeResponse(
+                200,
+                {"choices": [{"message": {"content": "只根据审查结果回答"}}]},
+            )
+        ]
+    )
+    client = OpenAICompatibleLLM(
+        LLMSettings(
+            base_url="https://model.example/v1",
+            api_key="test-key",
+            model="agent-model",
+            max_retries=0,
+        ),
+        session=session,
+    )
+    answer = client.complete_text("为什么待补审？", system="你是合同审查助理")
+    assert answer == "只根据审查结果回答"
+    messages = session.requests[0]["json"]["messages"]
+    assert messages[0] == {"role": "system", "content": "你是合同审查助理"}
+    assert messages[1] == {"role": "user", "content": "为什么待补审？"}
+    assert "response_format" not in session.requests[0]["json"]

@@ -3,6 +3,8 @@
 ## Components
 
 ```text
+Optional LangGraph agent (src/contract_review_agent/)
+        │ ReviewGateway
 CLI / local UI / MCP client
         │  Bearer token (tenant, user)
         ▼
@@ -21,13 +23,19 @@ ReviewJobService
   │     - evidence normalization, fact merge
   │     - deterministic scoring, sensitive-word scan
   ├── gate decision
-  ├── Markdown + standalone HTML report
+  ├── Markdown + standalone HTML/Word/PDF report
   └── LocalWorker -> external OpenAI-compatible LLM
 ```
 
 The external LLM only receives task payloads produced by the review core and
 returns metadata/facts. It cannot set a score or decision. The worker is a
 deterministic loop, not an autonomous agent.
+
+The optional `contract_review_agent` package is a separate LangGraph-backed
+conversational adapter. It uses `ReviewGateway` and `AgentModel` protocols,
+calls the core service, stores only the returned summary/risk findings, and
+uses `MemorySaver` for in-process thread state. Without `[agent]` installed
+this package is not imported by the core service or the skill.
 
 ## Seven-tool state machine
 
@@ -116,5 +124,8 @@ a pass conclusion.
   can submit Markdown via `documents`; external facts use `external_facts`.
 - No distributed queue or external message broker; SQLite leases are sufficient
   for a single-host starter and allow multiple worker processes.
-- No TLS termination, SSO, admin console, rate limiting or backup automation.
+- Optional rate limiting and TLS termination are built in; SSO/OIDC, audit
+  logs, admin console, backup automation and high availability are not.
 - No real LLM/OCR/provider call was made during repository verification.
+- The LangGraph adapter is intentionally small (route/review/ask/answer); it is
+  not a production autonomous planner and its chat state is in-memory.
