@@ -25,7 +25,7 @@ from contract_mcp.workspace import WorkspaceDownloader
 
 from .auth import Identity
 from .config import DEFAULT_SPEC_NAME
-from .providers import HttpJsonExternalFactsProvider, HttpJsonOCRProvider, ProviderError
+from .providers import HttpJsonExternalFactsProvider, HttpMultipartOCRProvider, ProviderError
 from .reporting import (
     compose_markdown_report,
     render_html_report,
@@ -137,7 +137,7 @@ class ReviewJobService:
         self._preparing: set[str] = set()
         self._finalizing: set[str] = set()
         self.ocr_provider = (
-            ocr_provider if ocr_provider is not None else HttpJsonOCRProvider.from_env()
+            ocr_provider if ocr_provider is not None else HttpMultipartOCRProvider.from_env()
         )
         self.external_facts_provider = (
             external_facts_provider
@@ -187,7 +187,7 @@ class ReviewJobService:
         return {
             "ok": True,
             "name": "contract-review-service",
-            "version": "0.5.0",
+            "version": "0.5.1",
             "default_spec": DEFAULT_SPEC_NAME,
             "rules": self.list_rules(),
             "flow": [

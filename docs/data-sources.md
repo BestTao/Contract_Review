@@ -123,16 +123,16 @@ There is no bundled OCR model. Two supported ways:
 
 1. **Optional generic HTTP OCR gateway**: set `CONTRACT_REVIEW_OCR_URL` (and
    optionally `CONTRACT_REVIEW_OCR_API_KEY` / `CONTRACT_REVIEW_OCR_TIMEOUT_SECONDS`).
-   For a scanned PDF or image, the service sends:
+   For a scanned PDF or image, the service sends multipart form data:
 
-   ```json
-   {"file_name": "scan.pdf", "content_base64": "<base64 of the file>"}
-   ```
+   - `files`: the uploaded file (field name `files`);
+   - `return_md=true`;
+   - `return_content_list=false`.
 
-   The gateway must return JSON `{"markdown": "..."}` (optional `pages` is
-   ignored). If OCR fails, the job fails explicitly with `42001`; no silent
-   pass is produced. Images are accepted for local file paths only when this
-   provider is configured.
+   The adapter accepts either JSON `{"markdown": "..."}` or a result envelope
+   such as `{"results":{"scan.pdf":{"md_content":"..."}}}`. If OCR fails, the
+   job fails explicitly with `42001`; no silent pass is produced. Images are
+   accepted for local file paths only when this provider is configured.
 2. **Caller-supplied Markdown**: external OCR returns Markdown and the caller
    submits:
 

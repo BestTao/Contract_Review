@@ -6,7 +6,7 @@ Environment: Windows, Python 3.13.5, project-local virtualenv on D:.
 ## Commands run
 
 1. `python -m pip install -e ".[dev,agent]"` — succeeded in `.venv` on D:.
-2. `python -m pytest -q` — **31 passed** (one non-failing `fitz` deprecation warning).
+2. `python -m pytest -q` — **32 passed** (one non-failing `fitz` deprecation warning).
 3. `python -m contract_review_app rules` — listed:
    - `sales_v6_28_1020`
    - `purchase_v6_26`
@@ -37,6 +37,7 @@ Environment: Windows, Python 3.13.5, project-local virtualenv on D:.
    - Word/PDF report export;
    - browser Base64 upload + asynchronous review polling;
    - optional OCR provider integration on an image input (fake provider);
+   - multipart OCR adapter request and `results[file].md_content` parsing;
    - optional external-facts provider after manifest assembly (fake provider);
    - LangGraph review + same-thread follow-up + missing-file ask;
    - optional LangGraph CLI smoke with mock LLM;
@@ -48,8 +49,9 @@ Environment: Windows, Python 3.13.5, project-local virtualenv on D:.
 
 ## Not tested
 
-- No real external LLM, OCR, sensitive-word provider or external-fact provider
-  was called.
+- Automated tests use fake providers only. A separate live connectivity check
+  was performed manually; no endpoint, model name, credential or test output
+  from that check is stored in this repository.
 - No production-scale concurrency/performance or TLS deployment was tested.
 - Passing tests proves plumbing, persistence and gate behavior, not semantic
   recall of a particular model.

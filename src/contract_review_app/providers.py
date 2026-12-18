@@ -1,7 +1,8 @@
 from __future__ import annotations
 
-import base64
+import mimetypes
 import os
+from pathlib import Path
 from typing import Any, Protocol
 
 import requests
@@ -16,12 +17,13 @@ class OCRProvider(Protocol):
         ...
 
 
-class HttpJsonOCRProvider:
-    """Generic HTTP OCR gateway adapter.
+class HttpMultipartOCRProvider:
+    """HTTP OCR adapter for the configured file-parse service.
 
-    Request: POST JSON {"file_name": "...", "content_base64": "..."}
-    Response: JSON {"markdown": "...", "pages": <optional int>}
-    This deliberately avoids binding the project to one OCR vendor.
+    Request: multipart POST with files=<file>, return_md=true,
+    return_content_list=false.
+    Response: either {"markdown": "..."} or the configured service shape
+    {"results": {<file name>: {"md_content": "..."}}}.
     """
 
     def __init__(
@@ -39,10 +41,9 @@ class HttpJsonOCRProvider:
         self._session = session or requests.Session()
         if api_key:
             self._session.headers.update({"Authorization": f"Bearer {api_key}"})
-        self._session.headers.update({"Content-Type": "application/json"})
 
     @classmethod
-    def from_env(cls) -> "HttpJsonOCRProvider | None":
+    def from_env(cls) -> "HttpMultipartOCRProvider | None":
         url = (os.getenv("CONTRACT_REVIEW_OCR_URL") or "").strip()
         if not url:
             return None
@@ -54,13 +55,14 @@ class HttpJsonOCRProvider:
         )
 
     def recognize(self, file_name: str, data: bytes) -> dict[str, Any]:
+        mime_type = mimetypes.guess_type(file_name)[0] or "application/octet-stream"
         try:
             response = self._session.post(
                 self.url,
-                json={
-                    "file_name": file_name,
-                    "content_base64": base64.b64encode(data).decode("ascii"),
+                files={
+                    "files": (Path(file_name).name, data, mime_type),
                 },
+                data={"return_md": "true", "return_content_list": "false"},
                 timeout=self.timeout_seconds,
             )
         except requests.RequestException as exc:
@@ -73,9 +75,29 @@ class HttpJsonOCRProvider:
             payload = response.json()
         except ValueError as exc:
             raise ProviderError("OCR provider response is not JSON") from exc
-        if not isinstance(payload, dict) or not isinstance(payload.get("markdown"), str):
-            raise ProviderError("OCR provider response must contain a markdown string")
-        return payload
+        if not isinstance(payload, dict):
+            raise ProviderError("OCR provider response must be a JSON object")
+        markdown = payload.get("markdown")
+        if isinstance(markdown, str) and markdown.strip():
+            return {"markdown": markdown, "raw_meta": {
+                key: payload.get(key) for key in ("backend", "version") if key in payload
+            }}
+        results = payload.get("results")
+        if isinstance(results, dict) and results:
+            result = (
+                results.get(Path(file_name).name)
+                or results.get(file_name)
+                or next(iter(results.values()))
+            )
+            if isinstance(result, dict):
+                markdown = result.get("md_content") or result.get("markdown")
+                if isinstance(markdown, str) and markdown.strip():
+                    return {"markdown": markdown, "raw_meta": {
+                        key: payload.get(key) for key in ("backend", "version") if key in payload
+                    }}
+        raise ProviderError(
+            "OCR provider response has neither markdown nor results[file].md_content"
+        )
 
 
 class ExternalFactsProvider(Protocol):

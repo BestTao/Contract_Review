@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "contract-review-starter"
-version = "0.5.0"
+version = "0.5.1"
 description = "A runnable, self-contained contract review service with persistent seven-tool MCP workflow."
 readme = "README.md"
 requires-python = ">=3.11"

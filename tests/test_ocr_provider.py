@@ -6,6 +6,7 @@ from pathlib import Path
 from contract_review_app.auth import Identity
 from contract_review_app.config import DEFAULT_RULES_DIR, DEFAULT_SPEC_NAME
 from contract_review_app.mock_llm import MockLLMClient
+from contract_review_app.providers import HttpMultipartOCRProvider
 from contract_review_app.review_service import ReviewJobService
 from contract_review_app.worker import LocalWorker
 
@@ -35,3 +36,38 @@ def test_image_upload_uses_configured_ocr_provider(tmp_path: Path) -> None:
     assert final["decision"] == "needs_review"
     job = service.store.get_job(started["job_id"])
     assert job["state"]["ocr_applied"] == ["scan.png"]
+
+
+class _Session:
+    def __init__(self, payload):
+        self.headers = {}
+        self.payload = payload
+        self.requests = []
+
+    def post(self, url, **kwargs):
+        self.requests.append((url, kwargs))
+        return _Response(self.payload)
+
+
+class _Response:
+    status_code = 200
+    text = ""
+
+    def __init__(self, payload):
+        self.payload = payload
+
+    def json(self):
+        return self.payload
+
+
+def test_multipart_ocr_adapter_sends_file_and_parses_results_envelope() -> None:
+    session = _Session({"results": {"scan.png": {"md_content": "# 合同\n\n正文"}}})
+    provider = HttpMultipartOCRProvider(
+        "http://ocr.example/parse", session=session
+    )
+    result = provider.recognize("scan.png", b"fake-image")
+    assert result["markdown"].startswith("# 合同")
+    url, kwargs = session.requests[0]
+    assert url == "http://ocr.example/parse"
+    assert kwargs["files"]["files"] == ("scan.png", b"fake-image", "image/png")
+    assert kwargs["data"] == {"return_md": "true", "return_content_list": "false"}
