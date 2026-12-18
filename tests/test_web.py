@@ -49,7 +49,9 @@ def test_ui_and_api_auth(tmp_path: Path) -> None:
         health = requests.get(base + "/health", timeout=5)
         assert health.status_code == 200
         page = requests.get(base + "/", timeout=5)
-        assert page.status_code == 200 and "合同审查工作台" in page.text
+        assert page.status_code == 200 and "契察智能体" in page.text
+        avatar = requests.get(base + "/imgs/advisor-avatar.jpg", timeout=5)
+        assert avatar.status_code == 200 and avatar.content.startswith(b"\xff\xd8")
         assert requests.get(base + "/api/capabilities", timeout=5).status_code == 401
         caps = requests.get(
             base + "/api/capabilities",

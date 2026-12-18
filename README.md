@@ -31,7 +31,7 @@
 | 租户隔离 | Bearer token 映射 `tenant/user`；任务按 tenant+user 隔离 |
 | 基础安全 | 可选按 tenant 限流；`serve` 可通过证书配置直接启用 TLS |
 | 失败分片重跑 | `retry` CLI / `retry_tasks` 重置指定 extraction task；重新领取并提交 |
-| 本地界面 | `serve` 提供浏览器上传、任务进度、结果查看和报告打开 |
+| 契察智能体页面 | `serve` 提供对话式前端“契察智能体”：浏览器上传、审查进度、结论卡片、风险发现、追问和 HTML/PDF/Word 报告；调用 `/api/agent/chat` |
 | 报告 | Markdown + 独立 HTML + Word (.docx) + PDF |
 | 敏感词、外部事实、LLM | 都通过接口/配置注入，不在代码中固化真实数据源 |
 | 可选 Agent | `contract_review_agent` 用 LangGraph 做“审查 → 解释 → 追问”的最小有边界 Agent；不安装 `[agent]` 时核心服务和 skill 完全不受影响 |
@@ -50,7 +50,7 @@ cd D:\contract-review-starter
 
 # 依赖只装进项目内虚拟环境；不要装到 C 盘全局 Python
 py -3.13 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
+.\.venv\Scripts\python.exe -m pip install -e ".[dev,agent]"
 
 .\.venv\Scripts\python.exe -m pytest -q
 .\.venv\Scripts\python.exe -m contract_review_app rules
@@ -61,7 +61,8 @@ py -3.13 -m venv .venv
   --spec sales_v6_28_1020 --mock-llm --quiet
 ```
 
-`--mock-llm` 只用于验证流程，不是真实审查结果。真实调用：
+`.[dev,agent]` 同时安装 LangGraph 对话页依赖；只用核心 MCP/CLI 或 `SKILL.md` 时，改为
+`pip install -e ".[dev]"` 即可。`--mock-llm` 只用于验证流程，不是真实审查结果。真实调用：
 
 ```powershell
 Copy-Item .env.example .env
@@ -83,7 +84,8 @@ LLM 端点使用 OpenAI 兼容的 `POST {BASE_URL}/chat/completions`，返回 JS
 .\.venv\Scripts\python.exe -m contract_review_app serve --host 127.0.0.1 --port 8765
 ```
 
-浏览器打开 `http://127.0.0.1:8765/` 可看到本地工作台。MCP 客户端调用
+浏览器打开 `http://127.0.0.1:8765/` 可看到“契察智能体”对话页（需装 `.[agent]`）。
+MCP 客户端调用
 `POST http://127.0.0.1:8765/mcp`，请求体是 JSON-RPC 2.0（支持 `initialize`、
 `tools/list`、`tools/call`）。已用官方 MCP Python 客户端验证 `initialize`、
 `list_tools`（7 个工具）和 `call_tool(review_capabilities)`。
@@ -215,6 +217,20 @@ HTML 是自包含页面，含结论、计数、阻断原因、否决项、事实
 同一线程的 summary（进程内 `MemorySaver`）。`ReviewGateway` 是框架无关接口；只装核心或
 换其它 Agent 时，直接连 MCP + skill，或复用 gateway 自己写图。详见
 [docs/agent-integration.md](docs/agent-integration.md)。
+
+### 对话式前端“契察智能体”
+
+安装 `.[agent]` 后启动 `serve`，浏览器打开 `http://127.0.0.1:8765/`：
+
+- 上传 `.docx` / 文字层 PDF / 图片（图片需要 OCR 配置）；
+- 首页引导与建议问题、深色侧栏、对话气泡、结果概览卡片、风险发现、报告按钮；
+- 多轮追问保持同一线程（服务进程内 `MemorySaver`），支持新建对话；
+- 配置 token 时可在“连接设置”里输入（只存当前标签页），本机匿名模式可留空；
+- `GET /api/capabilities` 返回 `agent_available`；`POST /api/agent/chat` 支持
+  `files:[{file_name,content_base64}]` 上传和 `thread_id`；
+- 报告：`GET /api/jobs/<job_id>/report`（HTML）、`/report.pdf`、`/report.docx`。
+
+仅用核心 MCP/CLI 或把 `SKILL.md` 交给别的 Agent 时，不需要这个页面或 `[agent]`。
 
 ## 测试与清理
 

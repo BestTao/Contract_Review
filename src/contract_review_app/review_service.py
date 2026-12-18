@@ -187,7 +187,7 @@ class ReviewJobService:
         return {
             "ok": True,
             "name": "contract-review-service",
-            "version": "0.5.1",
+            "version": "0.6.0",
             "default_spec": DEFAULT_SPEC_NAME,
             "rules": self.list_rules(),
             "flow": [

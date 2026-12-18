@@ -112,7 +112,7 @@ def _cmd_chat(args: argparse.Namespace) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="contract-review-agent")
-    parser.add_argument("--version", action="version", version="0.5.1")
+    parser.add_argument("--version", action="version", version="0.6.0")
     sub = parser.add_subparsers(dest="command", required=True)
 
     for name in ("review", "chat"):

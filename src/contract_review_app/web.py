@@ -23,7 +23,12 @@ from .auth import (
     reset_current_identity,
     set_current_identity,
 )
-from .config import DEFAULT_RULES_DIR, DEFAULT_WORKSPACE, LLMSettings
+from .config import (
+    DEFAULT_RULES_DIR,
+    DEFAULT_SPEC_NAME,
+    DEFAULT_WORKSPACE,
+    LLMSettings,
+)
 from .llm import LLMClient, OpenAICompatibleLLM
 from .mcp_server import build_server
 from .review_service import ReviewJobService, ServiceError
@@ -40,6 +45,7 @@ class WebApp:
     auth: TokenAuthenticator
     static_dir: Path
     llm_factory: Callable[[], LLMClient] | None = None
+    agent_service: Any | None = None
 
 
 def _parse_json_body(handler: BaseHTTPRequestHandler) -> dict[str, Any]:
@@ -60,6 +66,45 @@ def _parse_json_body(handler: BaseHTTPRequestHandler) -> dict[str, Any]:
     if not isinstance(payload, dict):
         raise ValueError("request body must be a JSON object")
     return payload
+
+
+_CHAT_UPLOAD_SUFFIXES = {
+    ".docx", ".pdf", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp",
+}
+
+
+def _decode_chat_uploads(app: WebApp, uploads: Any) -> list[Path]:
+    if uploads is None:
+        return []
+    if not isinstance(uploads, list):
+        raise ServiceError(40000, "files must be an array")
+    upload_dir = app.service.workspace / "uploads"
+    upload_dir.mkdir(parents=True, exist_ok=True)
+    paths: list[Path] = []
+    for index, item in enumerate(uploads):
+        if not isinstance(item, dict):
+            raise ServiceError(40000, f"files[{index}] must be an object")
+        name = item.get("file_name")
+        encoded = item.get("content_base64")
+        if not isinstance(name, str) or not name.strip():
+            raise ServiceError(40000, f"files[{index}].file_name is required")
+        if not isinstance(encoded, str) or not encoded.strip():
+            raise ServiceError(40000, f"files[{index}].content_base64 is required")
+        if Path(name).suffix.lower() not in _CHAT_UPLOAD_SUFFIXES:
+            raise ServiceError(
+                40000,
+                "files accepts .docx / .pdf / common image formats only",
+            )
+        try:
+            raw = base64.b64decode(encoded, validate=True)
+        except Exception as exc:
+            raise ServiceError(40000, f"files[{index}] is not valid Base64") from exc
+        if len(raw) > app.service.max_input_mb * 1024 * 1024:
+            raise ServiceError(40000, f"files[{index}] exceeds the input size limit")
+        path = upload_dir / f"{uuid.uuid4().hex}_{Path(name).name}"
+        path.write_bytes(raw)
+        paths.append(path)
+    return paths
 
 
 def build_handler(app: WebApp) -> type[BaseHTTPRequestHandler]:
@@ -153,23 +198,42 @@ def build_handler(app: WebApp) -> type[BaseHTTPRequestHandler]:
                     return
                 self._send(HTTPStatus.OK, "text/html; charset=utf-8", index.read_bytes())
                 return
+            if path in {"/imgs/advisor-avatar.jpg", "/imgs/user-avatar.jpg"}:
+                image = app.static_dir / "imgs" / path.rsplit("/", 1)[1]
+                if image.is_file():
+                    self._send(HTTPStatus.OK, "image/jpeg", image.read_bytes())
+                    return
             if path == "/health":
                 self._json(
                     HTTPStatus.OK,
-                    {"ok": True, "service": "contract-review-service", "version": "0.5.1"},
+                    {"ok": True, "service": "contract-review-service", "version": "0.6.0"},
                 )
                 return
             if path == "/api/capabilities":
-                self._identity_call(lambda _: app.service.capabilities())
+                self._identity_call(
+                    lambda _: {
+                        **app.service.capabilities(),
+                        "agent_available": app.agent_service is not None,
+                    }
+                )
                 return
             if path == "/api/jobs":
                 self._identity_call(lambda identity: app.service.list_jobs(identity=identity))
                 return
             if path.startswith("/api/jobs/"):
                 rest = path[len("/api/jobs/") :]
-                if rest.endswith("/report") or rest.endswith("/report.md"):
+                report_kinds = {
+                    "/report": "html",
+                    "/report.md": "markdown",
+                    "/report.pdf": "pdf",
+                    "/report.docx": "docx",
+                }
+                matched = next(
+                    (suffix for suffix in report_kinds if rest.endswith(suffix)), None
+                )
+                if matched is not None:
                     job_id = rest.rsplit("/", 1)[0]
-                    self._serve_report(job_id, html=rest.endswith("/report"))
+                    self._serve_report(job_id, kind=report_kinds[matched])
                     return
                 if "/" not in rest:
                     self._identity_call(
@@ -180,7 +244,7 @@ def build_handler(app: WebApp) -> type[BaseHTTPRequestHandler]:
                     return
             self._json(HTTPStatus.NOT_FOUND, {"ok": False, "message": "not found"})
 
-        def _serve_report(self, job_id: str, *, html: bool) -> None:
+        def _serve_report(self, job_id: str, *, kind: str = "html") -> None:
             identity = self._authenticate()
             if identity is None:
                 return
@@ -188,18 +252,23 @@ def build_handler(app: WebApp) -> type[BaseHTTPRequestHandler]:
             try:
                 job = app.service._require_job(job_id, identity)  # noqa: SLF001
                 state = job["state"]
-                path = Path(
-                    state.get("html_report_path" if html else "report_path") or ""
-                )
+                report_map = {
+                    "html": ("html_report_path", "text/html; charset=utf-8"),
+                    "markdown": ("report_path", "text/markdown; charset=utf-8"),
+                    "pdf": ("pdf_report_path", "application/pdf"),
+                    "docx": (
+                        "docx_report_path",
+                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    ),
+                }
+                state_key, content_type = report_map[kind]
+                path = Path(state.get(state_key) or "")
                 if job["status"] != "DONE" or not path.is_file():
                     self._json(
                         HTTPStatus.NOT_FOUND,
                         {"ok": False, "message": "report not available yet"},
                     )
                     return
-                content_type = (
-                    "text/html; charset=utf-8" if html else "text/markdown; charset=utf-8"
-                )
                 self._send(HTTPStatus.OK, content_type, path.read_bytes())
             except ServiceError as exc:
                 self._json(
@@ -219,6 +288,9 @@ def build_handler(app: WebApp) -> type[BaseHTTPRequestHandler]:
                 return
             if parsed.path == "/api/review/start":
                 self._handle_async_review()
+                return
+            if parsed.path == "/api/agent/chat":
+                self._handle_agent_chat()
                 return
             self._json(HTTPStatus.NOT_FOUND, {"ok": False, "message": "not found"})
 
@@ -407,6 +479,78 @@ def build_handler(app: WebApp) -> type[BaseHTTPRequestHandler]:
                         pass
                 reset_current_identity(token)
 
+        def _handle_agent_chat(self) -> None:
+            identity = self._authenticate()
+            if identity is None:
+                return
+            if app.agent_service is None:
+                self._json(
+                    HTTPStatus.BAD_REQUEST,
+                    {
+                        "ok": False,
+                        "code": 40010,
+                        "message": "LangGraph agent is not installed; install the [agent] extra",
+                    },
+                )
+                return
+            try:
+                payload = _parse_json_body(self)
+            except ValueError as exc:
+                self._json(HTTPStatus.BAD_REQUEST, {"ok": False, "message": str(exc)})
+                return
+            token = set_current_identity(identity)
+            temp_paths: list[Path] = []
+            try:
+                message = str(payload.get("message") or "").strip()
+                uploads = payload.get("files") or []
+                temp_paths = _decode_chat_uploads(app, uploads)
+                if not message and not temp_paths:
+                    raise ServiceError(40000, "message or files is required")
+                spec_name = (
+                    payload.get("spec_name")
+                    or os.getenv("CONTRACT_REVIEW_DEFAULT_SPEC")
+                    or DEFAULT_SPEC_NAME
+                )
+                thread_id = str(payload.get("thread_id") or "default")
+                state = app.agent_service.chat(
+                    identity,
+                    message,
+                    file_paths=[str(path) for path in temp_paths] or None,
+                    spec_name=spec_name,
+                    external_facts=payload.get("external_facts"),
+                    contract_id=payload.get("contract_id"),
+                    thread_id=thread_id,
+                )
+                self._json(
+                    HTTPStatus.OK,
+                    {
+                        "ok": not state.get("error"),
+                        "thread_id": thread_id,
+                        "answer": state.get("answer", ""),
+                        "summary": state.get("summary"),
+                        "risk_findings": state.get("risk_findings") or [],
+                        "job_id": state.get("job_id"),
+                        "error": state.get("error"),
+                    },
+                )
+            except ServiceError as exc:
+                self._json(
+                    HTTPStatus.BAD_REQUEST,
+                    {"ok": False, "code": exc.code, "message": exc.message},
+                )
+            except Exception as exc:
+                self._json(
+                    HTTPStatus.INTERNAL_SERVER_ERROR,
+                    {"ok": False, "code": 50000, "message": str(exc)},
+                )
+            finally:
+                for path in temp_paths:
+                    try:
+                        path.unlink(missing_ok=True)
+                    except OSError:
+                        pass
+                reset_current_identity(token)
+
     return Handler
 
 
@@ -442,6 +586,13 @@ def serve(
         async_finalize=True,
     )
     mcp_server = build_server(service=service)
+    agent_service = None
+    try:
+        from contract_review_agent.runtime import AgentChatService
+
+        agent_service = AgentChatService(service)
+    except Exception:
+        agent_service = None
     def cleanup_loop() -> None:
         while True:
             time.sleep(600)
@@ -456,6 +607,7 @@ def serve(
         mcp_server=mcp_server,
         auth=auth,
         static_dir=Path(__file__).resolve().parent / "static",
+        agent_service=agent_service,
     )
     httpd = ThreadingHTTPServer((host, port), build_handler(app))
     cert = (os.getenv("CONTRACT_REVIEW_TLS_CERT") or "").strip()

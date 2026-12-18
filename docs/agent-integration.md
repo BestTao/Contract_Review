@@ -63,6 +63,16 @@
 
 也可以安装 console script：`contract-review-agent review ...`。
 
+浏览器对话页（“契察智能体”）随 `serve` 提供：
+
+```powershell
+.\.venv\Scripts\python.exe -m contract_review_app serve --host 127.0.0.1 --port 8765
+```
+
+打开 `http://127.0.0.1:8765/`。页面调用 `POST /api/agent/chat`（上传 Base64 文件、
+`thread_id`、`spec_name`），服务端用 `AgentChatService` 为每个身份维护独立的
+LangGraph 线程状态；同一对话内的追问复用 summary，新对话生成新 thread id。
+
 离线验证：加 `--mock-llm`。它不会给出真实审查结论。
 
 ### 当前 LangGraph 图

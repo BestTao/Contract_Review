@@ -84,8 +84,11 @@ $env:CONTRACT_REVIEW_API_TOKENS='{"random-token":{"tenant":"demo","user":"alice"
 ```powershell
 cd D:\contract-review-starter
 py -3.13 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
+.\.venv\Scripts\python.exe -m pip install -e ".[dev,agent]"
 ```
+
+完整对话页与 LangGraph Agent 使用 `.[dev,agent]`。只用核心 MCP/CLI 或把 `SKILL.md`
+交给其它 Agent 运行时，可改为 `pip install -e ".[dev]"`。
 
 ### 2.1 检查配置
 
@@ -140,11 +143,13 @@ $env:CONTRACT_REVIEW_API_TOKENS='{"random-token":{"tenant":"demo","user":"alice"
 .\.venv\Scripts\python.exe -m contract_review_app serve --host 0.0.0.0 --port 8765
 ```
 
-浏览器打开 `http://127.0.0.1:8765/`。UI 会提示输入 Bearer token；本地匿名模式可留空。
-“运行审查”既支持在浏览器多选 `.docx` / 文字层 `.pdf` 上传（以 Base64 JSON 发送到本机服务），
-也支持填写服务端本地路径。上传后显示状态/阶段进度，任务完成或失败后显示结果。
-扫描件可通过已配置的 OCR 网关处理（MCP/file_paths 输入）；浏览器上传目前只接收
-`.docx` / 文字层 `.pdf`，不支持图片上传。
+浏览器打开 `http://127.0.0.1:8765/`。这是“契察智能体”对话页：左侧规则与最近审查，
+中间对话与结果卡片，底部上传合同和提问。上传与追问调用 `POST /api/agent/chat`；
+文件会以 Base64 发送到本机服务，表单同时支持 `.docx`、文字层 `.pdf` 及常见图片格式。
+图片能否审查取决于服务端是否配置了 OCR 网关。点击报告按钮可打开 HTML/PDF 或下载 Word。
+页面支持“新建对话”和同线程追问；对话状态在当前服务进程内保存，重启后清空。
+若服务配置了 token，在“连接设置”输入；本机匿名模式可留空。
+原有同步/异步 `/api/review`、`/api/review/start` 和 `/api/jobs` 接口仍然保留。
 
 HTTP API：
 

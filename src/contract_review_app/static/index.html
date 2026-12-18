@@ -1,115 +1,459 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>合同审查工作台</title>
-<style>
-:root { color-scheme: light; font-family: "Microsoft YaHei", "PingFang SC", Arial, sans-serif; }
-body { margin: 0; background: #f5f6f7; color: #1f2328; line-height: 1.5; }
-main { max-width: 1100px; margin: 24px auto; padding: 0 16px 48px; }
-h1 { font-size: 24px; margin: 0 0 6px; }
-h2 { font-size: 17px; margin: 0 0 12px; }
-.muted { color: #656d76; font-size: 13px; }
-.card { background: white; border: 1px solid #d8dee4; border-radius: 8px; padding: 18px; margin: 14px 0; }
-.row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-@media (max-width: 760px) { .row { grid-template-columns: 1fr; } }
-label { display: block; font-size: 13px; color: #57606a; margin: 8px 0 4px; }
-input, select, textarea, button { font: inherit; }
-input[type="text"], input[type="password"], select, textarea { width: 100%; box-sizing: border-box; padding: 8px 9px; border: 1px solid #d0d7de; border-radius: 6px; background: white; }
-textarea { min-height: 72px; resize: vertical; }
-button { padding: 8px 14px; border: 1px solid #1f6feb; border-radius: 6px; background: #1f6feb; color: white; cursor: pointer; margin: 8px 6px 0 0; }
-button.secondary { background: white; color: #1f2328; border-color: #d0d7de; }
-button:disabled { opacity: .55; cursor: wait; }
-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-th, td { border-bottom: 1px solid #d8dee4; padding: 8px 6px; text-align: left; vertical-align: top; }
-th { background: #f6f8fa; }
-pre { background: #f6f8fa; border: 1px solid #d8dee4; border-radius: 6px; padding: 12px; overflow: auto; max-height: 420px; white-space: pre-wrap; }
-.status { padding: 9px 12px; border-radius: 6px; background: #f6f8fa; border: 1px solid #d8dee4; margin-top: 10px; font-size: 13px; }
-.bad { background: #ffebe9; border-color: #cf222e; }
-.good { background: #dafbe1; border-color: #2da44e; }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>契察智能体 · 合同审查</title>
+  <style>
+    :root {
+      --ink: #17262d;
+      --muted: #6e7d81;
+      --paper: #f5f2ea;
+      --card: #fffdf8;
+      --line: #e4ded2;
+      --teal: #0d625b;
+      --teal-deep: #0a2a2b;
+      --teal-soft: #e4f1ed;
+      --gold: #bd8547;
+      --gold-soft: #f4e8d4;
+      --bad: #a5413d;
+      --bad-soft: #fbe9e6;
+      --warn: #99651f;
+      --warn-soft: #fbefd9;
+      --good: #216346;
+      --good-soft: #e6f2ea;
+      --shadow: 0 24px 60px rgba(26, 43, 41, .10), 0 3px 10px rgba(26, 43, 41, .05);
+      --sans: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", "Hiragino Sans GB", sans-serif;
+      --serif: "STZhongsong", "Songti SC", "Noto Serif SC", "SimSun", serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      font-family: var(--sans);
+      color: var(--ink);
+      background:
+        radial-gradient(900px 600px at 78% -10%, rgba(189, 133, 71, .12), transparent 60%),
+        radial-gradient(700px 700px at 10% 100%, rgba(13, 98, 91, .08), transparent 60%),
+        var(--paper);
+      -webkit-font-smoothing: antialiased;
+    }
+    button, textarea, input, select { font-family: inherit; }
+    button { cursor: pointer; }
+    .app-shell { display: flex; height: 100vh; overflow: hidden; }
+
+    /* Sidebar */
+    .sidebar {
+      width: 292px; flex: 0 0 292px; position: relative; z-index: 20;
+      display: flex; flex-direction: column; padding: 26px 18px 18px;
+      color: #eaf4ee;
+      background:
+        radial-gradient(480px 360px at 10% 0%, rgba(189, 133, 71, .22), transparent 68%),
+        linear-gradient(165deg, #0a2527 0%, #0d3635 58%, #10453f 100%);
+      box-shadow: 8px 0 30px rgba(8, 30, 31, .12);
+    }
+    .sidebar::after {
+      content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .16;
+      background-image: linear-gradient(rgba(255,255,255,.08) 1px, transparent 1px);
+      background-size: 100% 44px; mask-image: linear-gradient(to bottom, #000, transparent 78%);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; position: relative; z-index: 1; }
+    .brand-mark {
+      width: 46px; height: 46px; flex: 0 0 46px; border-radius: 15px 15px 15px 4px;
+      display: grid; place-items: center; color: #1f322d; font-family: var(--serif);
+      font-size: 26px; font-weight: 700; letter-spacing: -1px;
+      background: linear-gradient(145deg, #f1dfbc, #c69250);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.65), 0 8px 22px rgba(0,0,0,.25);
+    }
+    .brand h1 { margin: 0; font-family: var(--serif); font-size: 21px; letter-spacing: .08em; font-weight: 700; color: #fff9ed; }
+    .brand p { margin: 4px 0 0; font-size: 10px; letter-spacing: .18em; color: rgba(228, 241, 235, .58); }
+    .new-chat {
+      margin-top: 28px; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(231, 213, 177, .35);
+      background: rgba(255, 250, 237, .08); color: #fff8e9; font-size: 14px; text-align: left;
+      display: flex; justify-content: space-between; align-items: center; transition: .2s ease;
+    }
+    .new-chat:hover { background: rgba(255, 250, 237, .16); transform: translateY(-1px); }
+    .new-chat span { font-size: 19px; opacity: .8; }
+    .side-section { margin-top: 27px; position: relative; z-index: 1; }
+    .side-label { font-size: 11px; letter-spacing: .16em; color: rgba(225, 238, 232, .5); margin-bottom: 10px; display: flex; justify-content: space-between; }
+    .side-select {
+      width: 100%; appearance: none; border-radius: 10px; padding: 10px 30px 10px 11px; font-size: 12px;
+      color: #edf7f1; border: 1px solid rgba(215, 235, 225, .17); background: rgba(4, 27, 29, .38);
+      outline: none; cursor: pointer;
+      background-image: linear-gradient(45deg, transparent 50%, #acd0c4 50%), linear-gradient(135deg, #acd0c4 50%, transparent 50%);
+      background-position: calc(100% - 16px) 17px, calc(100% - 11px) 17px; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat;
+    }
+    .history { flex: 1; overflow: hidden; display: flex; flex-direction: column; min-height: 150px; }
+    .jobs { overflow-y: auto; padding-right: 2px; margin-right: -4px; display: flex; flex-direction: column; gap: 7px; }
+    .jobs::-webkit-scrollbar { width: 4px; } .jobs::-webkit-scrollbar-thumb { background: rgba(206,230,218,.2); border-radius: 4px; }
+    .empty-jobs { color: rgba(220,238,231,.42); font-size: 12px; line-height: 1.7; padding: 14px 4px; }
+    .job {
+      width: 100%; text-align: left; border: 1px solid transparent; border-radius: 10px; padding: 10px 10px 9px;
+      color: #e7f3ec; background: rgba(255,255,255,.045); transition: .18s ease;
+    }
+    .job:hover { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.11); }
+    .job-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11px; color: rgba(224,240,233,.55); }
+    .job-title { font-size: 12px; margin-top: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #f0f7f1; }
+    .job-decision { margin-top: 5px; font-size: 10px; color: #d9ba86; }
+    .side-footer { position: relative; z-index: 1; border-top: 1px solid rgba(218,236,225,.12); padding-top: 13px; margin-top: 14px; }
+    .ghost { border: 0; background: transparent; color: rgba(228, 241, 235, .68); padding: 4px 0; font-size: 12px; }
+    .ghost:hover { color: #fff6e3; }
+    .side-footer p { margin: 8px 0 0; color: rgba(220,238,231,.38); font-size: 10px; line-height: 1.6; }
+
+    /* Main */
+    .main { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
+    .topbar {
+      height: 62px; flex: 0 0 62px; display: flex; align-items: center; justify-content: space-between;
+      padding: 0 32px; border-bottom: 1px solid rgba(95, 111, 107, .12); background: rgba(248, 245, 238, .68);
+      backdrop-filter: blur(12px); z-index: 5;
+    }
+    .conn { display: flex; align-items: center; gap: 9px; color: var(--muted); font-size: 12px; }
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; background: #c7bca9; box-shadow: 0 0 0 4px rgba(199,188,169,.15); }
+    .status-dot.online { background: #2a9a75; box-shadow: 0 0 0 4px rgba(42,154,117,.13); animation: breathe 2.2s infinite; }
+    .status-dot.error { background: #b9544e; box-shadow: 0 0 0 4px rgba(185,84,78,.12); }
+    .top-right { display: flex; align-items: center; gap: 12px; }
+    .thread-pill { color: #6c7a7c; background: rgba(255,255,255,.6); border: 1px solid var(--line); border-radius: 99px; padding: 5px 11px; font-size: 11px; letter-spacing: .02em; }
+    .mobile-btn { display: none; border: 1px solid var(--line); border-radius: 8px; background: rgba(255,255,255,.65); color: var(--ink); padding: 6px 9px; font-size: 12px; }
+
+    .chat-scroll { flex: 1; overflow-y: auto; scroll-behavior: smooth; }
+    .chat-scroll::-webkit-scrollbar { width: 6px; } .chat-scroll::-webkit-scrollbar-thumb { background: #d8d0c2; border-radius: 8px; }
+    .welcome { max-width: 940px; margin: 0 auto; padding: clamp(46px, 8vh, 98px) 30px 36px; transition: opacity .25s; }
+    .welcome.hidden { display: none; }
+    .welcome-head { display: flex; align-items: center; gap: 12px; color: var(--gold); font-size: 10px; letter-spacing: .24em; font-weight: 700; }
+    .welcome-head::before { content: ""; width: 34px; height: 1px; background: var(--gold); opacity: .6; }
+    .welcome h2 { font-family: var(--serif); font-weight: 700; font-size: clamp(40px, 6.2vw, 72px); line-height: 1.18; letter-spacing: .03em; margin: 21px 0 19px; color: #152d2d; }
+    .welcome h2 span { color: var(--gold); font-style: italic; letter-spacing: .06em; }
+    .lede { max-width: 640px; margin: 0; color: #647378; font-size: 15px; line-height: 1.95; }
+    .feature-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; margin-top: 44px; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: var(--line); box-shadow: 0 12px 35px rgba(26,43,41,.035); }
+    .feature { background: rgba(255,253,248,.8); padding: 20px 20px 21px; }
+    .feature .num { font-family: var(--serif); color: var(--gold); font-size: 12px; letter-spacing: .08em; }
+    .feature h3 { margin: 11px 0 8px; font-size: 14px; letter-spacing: .02em; color: #1e3b3a; }
+    .feature p { margin: 0; font-size: 11px; line-height: 1.75; color: #788589; }
+    .suggestions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 25px; }
+    .suggestion { border: 1px solid #ded6c8; background: rgba(255,253,248,.65); color: #526569; border-radius: 99px; padding: 9px 14px; font-size: 12px; transition: .18s ease; }
+    .suggestion:hover { border-color: #c39d6e; background: #fffaf0; color: #2e4948; transform: translateY(-1px); }
+    .privacy-note { margin: 34px 0 0; color: #92999a; font-size: 11px; display: flex; align-items: center; gap: 8px; }
+    .privacy-note::before { content: "◇"; color: var(--gold); font-size: 13px; }
+
+    .messages { max-width: 880px; margin: 0 auto; padding: 10px 28px 34px; }
+    .messages:empty { display: none; }
+    .message { display: flex; gap: 11px; margin: 23px 0; align-items: flex-start; animation: rise .25s ease both; }
+    .message.user { justify-content: flex-end; }
+    .avatar { flex: 0 0 32px; width: 32px; height: 32px; border-radius: 11px 11px 11px 3px; display: grid; place-items: center; color: #f7ebd3; font-family: var(--serif); font-size: 16px; background: linear-gradient(145deg, #1a4d47, #0d2f2f); box-shadow: 0 5px 14px rgba(11,49,48,.18); }
+    .avatar { overflow: hidden; }
+    .avatar img, .user-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .user-avatar { flex: 0 0 30px; width: 30px; height: 30px; border-radius: 50%; overflow: hidden; align-self: flex-start; margin-top: 2px; border: 2px solid #fff9ef; box-shadow: 0 4px 10px rgba(31,52,48,.16); }
+    .msg-main { min-width: 0; max-width: 87%; }
+    .message.user .msg-main { max-width: 82%; }
+    .bubble { border-radius: 6px 18px 18px 18px; padding: 14px 17px 13px; background: rgba(255,253,248,.94); border: 1px solid var(--line); box-shadow: 0 4px 18px rgba(30,50,46,.045); }
+    .message.user .bubble { color: #f8fbf6; border: 0; border-radius: 18px 18px 5px 18px; background: linear-gradient(145deg, #17675d, #0d4642); box-shadow: 0 7px 20px rgba(13,70,66,.17); }
+    .bubble-text { font-size: 14px; line-height: 1.85; word-break: break-word; }
+    .bubble-text h4, .bubble-text h5 { font-size: 14px; margin: 15px 0 6px; color: #153e3c; }
+    .bubble-text h4:first-child, .bubble-text h5:first-child, .bubble-text p:first-child { margin-top: 0; }
+    .bubble-text p { margin: 6px 0; }
+    .bubble-text ul, .bubble-text ol { margin: 6px 0 10px; padding-left: 22px; }
+    .bubble-text li { margin: 4px 0; }
+    .bubble-text strong { color: #123b38; font-weight: 700; }
+    .bubble-text code { background: #f1ede4; border-radius: 4px; padding: 1px 5px; font-size: 12px; }
+    .md-gap { height: 8px; }
+    .message.user .bubble-text p { margin: 0; }
+    .msg-meta { margin: 6px 5px 0; font-size: 10px; color: #96a09f; letter-spacing: .04em; }
+    .message.user .msg-meta { text-align: right; color: #8d9999; }
+    .user-files { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+    .user-file { background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.18); border-radius: 7px; padding: 4px 8px; font-size: 11px; color: #edfaf3; }
+    .file-chip { display: inline-flex; align-items: center; gap: 6px; background: #f5f0e5; border: 1px solid #e1d8c7; border-radius: 8px; padding: 5px 7px 5px 9px; color: #4a5d5d; font-size: 11px; }
+    .file-chip button { border: 0; background: transparent; color: #9b8261; padding: 0 2px; font-size: 15px; line-height: 1; }
+    .file-chip button:hover { color: var(--bad); }
+    .file-chip .size { color: #9b998f; font-size: 10px; }
+    .file-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 9px; }
+    .file-chips:empty { display: none; }
+
+    .loading-bubble { color: #6d7e7f; font-size: 12px; display: flex; align-items: center; gap: 10px; min-height: 22px; }
+    .typing { display: inline-flex; gap: 4px; align-items: center; }
+    .typing i { width: 5px; height: 5px; border-radius: 50%; background: var(--teal); display: block; animation: blink 1.15s infinite; }
+    .typing i:nth-child(2) { animation-delay: .16s; } .typing i:nth-child(3) { animation-delay: .32s; }
+    .error-bubble { border-color: #efc9c2; background: #fff8f6; color: #8e403a; }
+
+    .result-card { margin-top: 11px; border: 1px solid #e7dfd1; border-radius: 14px; padding: 15px 15px 13px; background: linear-gradient(150deg, #fffdf8, #faf8f0); }
+    .result-head { display: flex; align-items: center; justify-content: space-between; gap: 9px; margin-bottom: 10px; }
+    .result-kicker { color: #94846d; font-size: 10px; letter-spacing: .16em; }
+    .decision { display: inline-flex; align-items: center; border-radius: 99px; padding: 4px 9px; font-size: 10px; font-weight: 700; }
+    .decision.warn { background: var(--warn-soft); color: var(--warn); } .decision.bad { background: var(--bad-soft); color: var(--bad); } .decision.good { background: var(--good-soft); color: var(--good); }
+    .metrics { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr; gap: 8px; margin: 4px 0 10px; }
+    .metric { background: rgba(255,255,255,.66); border: 1px solid #ece4d8; border-radius: 9px; padding: 8px 8px 7px; min-width: 0; }
+    .metric .muted { display: block; font-size: 10px; color: #8c9695; white-space: nowrap; }
+    .metric strong { display: block; margin-top: 3px; font-size: 18px; font-weight: 700; color: #1d3e3c; letter-spacing: -.02em; }
+    .metric strong small { font-size: 10px; font-weight: 400; color: #8d9b99; margin-left: 2px; }
+    .metric .final-note { font-size: 9px; color: #a0773e; display: block; margin-top: 1px; }
+    .result-note { color: #8b795f; background: #fcf6e9; border-radius: 7px; padding: 7px 9px; font-size: 10px; line-height: 1.6; margin: 8px 0; }
+    .findings { margin: 9px 0 4px; }
+    .findings-title { font-size: 11px; color: #5c6e6e; font-weight: 700; margin-bottom: 5px; }
+    .finding { display: flex; gap: 8px; align-items: baseline; padding: 5px 0; border-bottom: 1px dashed #e9e1d5; font-size: 11px; line-height: 1.55; color: #485c5c; }
+    .finding:last-child { border-bottom: 0; }
+    .finding .dot { color: var(--gold); flex: 0 0 auto; }
+    .finding .deduct { margin-left: auto; color: #a56a36; white-space: nowrap; font-size: 10px; }
+    .report-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+    .report-btn { border: 1px solid #dcd1bf; background: rgba(255,255,255,.65); border-radius: 8px; padding: 6px 9px; font-size: 10px; color: #536563; transition: .16s; }
+    .report-btn:hover { background: #fff; border-color: #c2a57c; color: #2e504d; }
+
+    .composer-wrap { flex: 0 0 auto; padding: 10px 28px 19px; background: linear-gradient(to bottom, rgba(245,242,234,0), rgba(245,242,234,.93) 30%); }
+    .composer { max-width: 880px; margin: 0 auto; padding: 12px 13px 9px; border: 1px solid #dbd3c5; border-radius: 18px; background: rgba(255,253,248,.95); box-shadow: 0 10px 30px rgba(37,52,48,.08); transition: border-color .2s, box-shadow .2s; }
+    .composer:focus-within { border-color: #b99a70; box-shadow: 0 13px 33px rgba(37,52,48,.12), 0 0 0 3px rgba(189,133,71,.08); }
+    .composer.dragover { border-color: var(--teal); background: #f4fbf7; }
+    .composer-row { display: flex; align-items: flex-end; gap: 8px; }
+    .attach { position: relative; width: 35px; height: 35px; flex: 0 0 35px; border-radius: 10px; display: grid; place-items: center; color: #7a806f; border: 1px solid #e3dacb; background: #fbf8f0; font-size: 22px; line-height: 1; cursor: pointer; transition: .18s; overflow: hidden; }
+    .attach:hover { border-color: #c9a97f; color: var(--teal); background: #fffdf8; }
+    .attach input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+    #message { flex: 1; min-height: 35px; max-height: 150px; resize: none; border: 0; outline: 0; background: transparent; color: var(--ink); font-size: 13px; line-height: 1.68; padding: 6px 4px 4px; }
+    #message::placeholder { color: #9ca39f; }
+    .send { border: 0; border-radius: 10px; color: #fdf9ef; background: linear-gradient(140deg, #17665e, #0c4843); padding: 9px 14px 9px 15px; font-size: 12px; min-height: 35px; display: inline-flex; align-items: center; gap: 7px; box-shadow: 0 5px 12px rgba(13,70,66,.18); transition: .18s; }
+    .send span { font-size: 15px; line-height: .5; opacity: .82; }
+    .send:hover:not(:disabled) { transform: translateY(-1px); background: linear-gradient(140deg, #1e766d, #0d534d); }
+    .send:disabled { opacity: .48; cursor: wait; transform: none; }
+    .composer-hint { display: flex; justify-content: space-between; gap: 12px; padding: 5px 2px 0; color: #9da39d; font-size: 10px; line-height: 1.5; }
+    .composer-hint .secure { color: #a58d6c; }
+
+    .toast { position: fixed; left: 50%; bottom: 28px; z-index: 80; transform: translate(-50%, 18px); opacity: 0; pointer-events: none; background: #143d3a; color: #f6fbf5; border-radius: 10px; padding: 10px 15px; font-size: 12px; box-shadow: 0 12px 30px rgba(8,31,29,.22); transition: .22s ease; max-width: min(92vw, 620px); }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+    .toast.bad { background: #8d3d37; }
+    .modal { position: fixed; inset: 0; z-index: 90; background: rgba(9, 29, 29, .48); backdrop-filter: blur(6px); display: grid; place-items: center; padding: 20px; }
+    .modal.hidden { display: none; }
+    .modal-card { width: min(420px, 100%); background: var(--card); border: 1px solid #e2d9ca; border-radius: 18px; padding: 24px; box-shadow: 0 25px 70px rgba(6, 25, 25, .32); }
+    .modal-card h3 { margin: 0 0 8px; font-family: var(--serif); font-size: 22px; color: #183b38; }
+    .modal-card p { margin: 0 0 16px; color: #758183; font-size: 12px; line-height: 1.7; }
+    .modal-card label { display: block; font-size: 11px; color: #627270; margin-bottom: 6px; }
+    .modal-card input { width: 100%; border: 1px solid #dbd2c3; border-radius: 9px; padding: 10px 11px; outline: none; background: #fffefb; color: var(--ink); font-size: 13px; }
+    .modal-card input:focus { border-color: #b99a70; box-shadow: 0 0 0 3px rgba(189,133,71,.1); }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+    .modal-actions button { border-radius: 9px; padding: 8px 13px; font-size: 12px; border: 1px solid #dbd2c3; background: #fffdf8; color: #526462; }
+    .modal-actions button.primary { background: var(--teal); border-color: var(--teal); color: #fffaf1; }
+
+    @keyframes blink { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-2px); } }
+    @keyframes breathe { 0%, 100% { opacity: 1; } 50% { opacity: .56; } }
+    @keyframes rise { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; scroll-behavior: auto !important; } }
+    @media (max-width: 900px) {
+      .sidebar { position: fixed; inset: 0 auto 0 0; transform: translateX(-102%); transition: transform .24s ease; }
+      .sidebar.show { transform: translateX(0); }
+      .mobile-btn { display: inline-block; }
+      .topbar { padding: 0 16px; }
+      .welcome { padding-top: 46px; padding-left: 20px; padding-right: 20px; }
+      .welcome h2 { font-size: 44px; }
+      .feature-grid { grid-template-columns: 1fr; }
+      .messages { padding-left: 16px; padding-right: 16px; }
+      .msg-main { max-width: 92%; }
+      .composer-wrap { padding-left: 12px; padding-right: 12px; }
+      .composer-hint { flex-direction: column; gap: 2px; }
+      .metrics { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
 </head>
 <body>
-<main>
-  <h1>合同审查工作台</h1>
-  <p class="muted">规则预筛 · 外部 LLM 只抽取事实 · 分数由本地规则引擎计算 · 不替代法务终审</p>
-
-  <section class="card">
-    <h2>连接设置</h2>
-    <div class="row">
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-mark">契</div>
       <div>
-        <label for="token">API Bearer Token（本地匿名模式可留空）</label>
-        <input id="token" type="password" autocomplete="off" placeholder="输入部署配置的 token">
-      </div>
-      <div>
-        <label>&nbsp;</label>
-        <button class="secondary" id="saveToken">保存到本标签页</button>
-        <button class="secondary" id="refresh">刷新规则和任务</button>
+        <h1>契察智能体</h1>
+        <p>CONTRACT INTELLIGENCE</p>
       </div>
     </div>
-    <div id="status" class="status">请先保存 token 或直接刷新（本地匿名模式）。</div>
-  </section>
-
-  <section class="card">
-    <h2>运行一次审查</h2>
-    <p class="muted">可直接在浏览器选择 .docx / 文字层 .pdf，或填写运行服务机器上的本地路径。扫描件可由已配置的 OCR 网关处理（MCP/file_paths）；浏览器上传不支持图片。</p>
-    <div class="row">
-      <div>
-        <label for="spec">规则</label>
-        <select id="spec"></select>
-      </div>
-      <div>
-        <label for="contractId">合同标识（可选）</label>
-        <input id="contractId" type="text" placeholder="例如：SALES-2026-001">
-      </div>
+    <button class="new-chat" id="newChat" type="button"><span>＋</span> 新建对话</button>
+    <div class="side-section">
+      <div class="side-label"><span>当前审查规则</span><span>SPEC</span></div>
+      <select class="side-select" id="spec" aria-label="审查规则"></select>
     </div>
-    <label for="files">浏览器上传（可多选 .docx / 文字层 .pdf）</label>
-    <input id="files" type="file" multiple accept=".docx,.pdf">
-    <label for="filePaths">或者：服务端本地文件路径，每行一个 .docx / 文字层 .pdf</label>
-    <textarea id="filePaths" placeholder="D:\contracts\sample.docx"></textarea>
-    <label for="externalFacts">外部事实 JSON（可选，没有就留空）</label>
-    <textarea id="externalFacts" placeholder='{"business_registry":{"status":"unavailable","source":"manual","message":"未取得","facts":{},"data":{}}}'></textarea>
-    <button id="runReview">运行审查</button>
-    <progress id="progress" max="100" value="0" style="width:100%;margin-top:10px;"></progress>
-    <div id="progressText" class="muted"></div>
-  </section>
+    <div class="side-section history">
+      <div class="side-label"><span>最近审查</span><span id="jobCount"></span></div>
+      <div class="jobs" id="jobs"><div class="empty-jobs">暂无审查记录。<br>上传一份合同，开始第一次审查。</div></div>
+    </div>
+    <div class="side-footer">
+      <button class="ghost" id="openSettings" type="button">连接设置 · 访问令牌</button>
+      <p>规则预筛只用于辅助判断，<br>不替代法务终审。</p>
+    </div>
+  </aside>
 
-  <section class="card">
-    <h2>我的任务</h2>
-    <div id="jobs"><span class="muted">尚未加载。</span></div>
-  </section>
+  <main class="main">
+    <header class="topbar">
+      <div class="conn"><span class="status-dot" id="statusDot"></span><span id="connectionText">正在连接审查服务…</span></div>
+      <div class="top-right">
+        <span class="thread-pill" id="threadLabel">新对话</span>
+        <button class="mobile-btn" id="toggleSidebar" type="button">历史</button>
+      </div>
+    </header>
 
-  <section class="card">
-    <h2>结果</h2>
-    <pre id="result">尚未选择任务。</pre>
-  </section>
-</main>
+    <div class="chat-scroll" id="chatScroll">
+      <section class="welcome" id="welcome">
+        <div class="welcome-head">契察智能体 · 合同审查</div>
+        <h2>读懂条款，<br><span>先于签署。</span></h2>
+        <p class="lede">上传一份合同。契察先看清事实，再让规则说话——把结论、依据和待补事项放在同一条可追溯的路径上。</p>
+        <div class="feature-grid">
+          <div class="feature"><div class="num">01 / 规则</div><h3>确定性审查</h3><p>模型只抽取事实，分数由本地规则计算。不被一句“看起来没问题”带过。</p></div>
+          <div class="feature"><div class="num">02 / 证据</div><h3>结论有依据</h3><p>每项风险回到合同条款与证据；未判定或材料缺口不会被悄悄跳过。</p></div>
+          <div class="feature"><div class="num">03 / 追问</div><h3>对话式解释</h3><p>看完结论，还可以问“为什么不能通过”“还缺什么”，继续厘清下一步。</p></div>
+        </div>
+        <div class="suggestions">
+          <button class="suggestion" type="button" data-prompt="请审查这份销售合同，解释审查结论、主要风险和下一步建议。">请审查这份销售合同</button>
+          <button class="suggestion" type="button" data-prompt="请列出尚未确定的检查项，并说明需要补充什么材料。">列出未判定项和待补材料</button>
+          <button class="suggestion" type="button" data-prompt="为什么现在还不能给出最终通过结论？">为什么还不能通过？</button>
+        </div>
+        <p class="privacy-note">文件会发送到你配置的审查服务与模型/OCR 端点。请确认已获得相应处理授权。</p>
+      </section>
+      <section class="messages" id="messages" aria-live="polite"></section>
+    </div>
+
+    <footer class="composer-wrap">
+      <div class="composer" id="composer">
+        <div class="file-chips" id="fileChips"></div>
+        <div class="composer-row">
+          <label class="attach" title="添加合同文件" aria-label="添加合同文件">＋
+            <input id="files" type="file" multiple accept=".docx,.pdf,.png,.jpg,.jpeg,.tif,.tiff,.bmp,.webp">
+          </label>
+          <textarea id="message" rows="1" placeholder="上传合同后，直接问：请审查这份销售合同……"></textarea>
+          <button class="send" id="send" type="button">发送 <span>↗</span></button>
+        </div>
+        <div class="composer-hint">
+          <span class="secure">支持 .docx · 文字层 PDF · 图片（需配置 OCR）</span>
+          <span>Enter 发送 · Shift + Enter 换行</span>
+        </div>
+      </div>
+    </footer>
+  </main>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+<div class="modal hidden" id="settingsModal">
+  <form class="modal-card" id="tokenForm">
+    <h3>连接设置</h3>
+    <p>本机匿名模式可以留空。若服务配置了 Bearer 访问令牌，请在这里输入；令牌只保存在当前标签页。</p>
+    <label for="tokenInput">访问令牌</label>
+    <input id="tokenInput" type="password" autocomplete="off" placeholder="留空表示本机匿名模式">
+    <div class="modal-actions">
+      <button type="button" id="closeSettings">取消</button>
+      <button type="submit" class="primary">保存并刷新</button>
+    </div>
+  </form>
+</div>
+
 <script>
+"use strict";
 const $ = (id) => document.getElementById(id);
-let token = sessionStorage.getItem("cr_token") || "";
-$("token").value = token;
-let currentJob = null;
+const state = {
+  token: sessionStorage.getItem("qicha_token") || "",
+  threadId: localStorage.getItem("qicha_thread") || newId(),
+  files: [],
+  busy: false,
+  renderedJobId: null,
+  agentAvailable: true,
+  toastTimer: null,
+};
+localStorage.setItem("qicha_thread", state.threadId);
 
-function setStatus(text, bad) {
-  const el = $("status");
-  el.textContent = text;
-  el.className = "status" + (bad ? " bad" : "");
+function newId() {
+  if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  return "t-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 9);
 }
+function escapeHtml(value) {
+  return String(value == null ? "" : value)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+function renderMarkdown(text) {
+  const lines = String(text || "").split(/\r?\n/);
+  let html = "", openList = null;
+  const closeList = () => { if (openList) { html += `</${openList}>`; openList = null; } };
+  for (const raw of lines) {
+    const line = raw.replace(/\s+$/, "");
+    if (!line.trim()) { closeList(); html += '<div class="md-gap"></div>'; continue; }
+    let safe = escapeHtml(line).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+    const unordered = safe.match(/^\s*[-*]\s+(.*)$/);
+    const ordered = safe.match(/^\s*\d+[.、)]\s+(.*)$/);
+    if (unordered || ordered) {
+      const type = unordered ? "ul" : "ol";
+      if (openList !== type) { closeList(); html += `<${type}>`; openList = type; }
+      html += `<li>${(unordered || ordered)[1]}</li>`;
+      continue;
+    }
+    closeList();
+    const heading = safe.match(/^(#{1,4})\s+(.*)$/);
+    if (heading) {
+      const level = Math.min(5, heading[1].length + 2);
+      html += `<h${level}>${heading[2]}</h${level}>`;
+    } else {
+      html += `<p>${safe}</p>`;
+    }
+  }
+  closeList();
+  return html;
+}
+function setConnection(text, mode) {
+  $("connectionText").textContent = text;
+  $("statusDot").className = "status-dot" + (mode ? " " + mode : "");
+}
+function toast(text, bad) {
+  const node = $("toast");
+  node.textContent = text;
+  node.className = "toast show" + (bad ? " bad" : "");
+  clearTimeout(state.toastTimer);
+  state.toastTimer = setTimeout(() => { node.className = "toast"; }, 3600);
+}
+function openSettings() {
+  $("tokenInput").value = state.token;
+  $("settingsModal").classList.remove("hidden");
+  setTimeout(() => $("tokenInput").focus(), 30);
+}
+function closeSettings() { $("settingsModal").classList.add("hidden"); }
 
 async function api(path, options = {}) {
   const headers = Object.assign({"Content-Type": "application/json"}, options.headers || {});
-  if (token) headers["Authorization"] = "Bearer " + token;
+  if (state.token) headers.Authorization = "Bearer " + state.token;
   const response = await fetch(path, Object.assign({}, options, {headers}));
-  const text = await response.text();
+  const raw = await response.text();
   let data = {};
-  try { data = text ? JSON.parse(text) : {}; } catch (_) { data = {ok: false, message: text}; }
-  if (!response.ok) {
-    throw new Error(data.message || ("HTTP " + response.status));
-  }
+  try { data = raw ? JSON.parse(raw) : {}; } catch (_) { data = {ok: false, message: raw || ("HTTP " + response.status)}; }
+  if (response.status === 401) { openSettings(); throw new Error("需要访问令牌，请在连接设置中填写"); }
+  if (!response.ok) throw new Error(data.message || ("HTTP " + response.status));
   return data;
 }
-
+function updateThreadLabel() {
+  $("threadLabel").textContent = state.busy ? "正在审查…" : "对话 " + state.threadId.slice(-6);
+}
+function fileSize(bytes) {
+  if (bytes < 1024) return bytes + " B";
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+  return (bytes / 1024 / 1024).toFixed(1) + " MB";
+}
+function addFiles(fileList) {
+  if (state.busy) return;
+  const allowed = [".docx", ".pdf", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp"];
+  for (const file of Array.from(fileList || [])) {
+    const lower = file.name.toLowerCase();
+    if (!allowed.some((suffix) => lower.endsWith(suffix))) { toast("仅支持 .docx、PDF 和常见图片格式", true); continue; }
+    if (state.files.some((item) => item.name === file.name && item.size === file.size && item.lastModified === file.lastModified)) continue;
+    if (state.files.length >= 8) { toast("一次最多添加 8 个文件", true); break; }
+    state.files.push(file);
+  }
+  renderFileChips();
+}
+function renderFileChips() {
+  const host = $("fileChips");
+  host.replaceChildren();
+  state.files.forEach((file, index) => {
+    const chip = document.createElement("div");
+    chip.className = "file-chip";
+    const name = document.createElement("span");
+    name.textContent = "◇ " + file.name;
+    const size = document.createElement("span");
+    size.className = "size";
+    size.textContent = fileSize(file.size);
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "×";
+    remove.title = "移除文件";
+    remove.onclick = () => { if (state.busy) return; state.files.splice(index, 1); renderFileChips(); };
+    chip.append(name, size, remove);
+    host.appendChild(chip);
+  });
+}
 function fileToBase64(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -118,180 +462,414 @@ function fileToBase64(file) {
     reader.readAsDataURL(file);
   });
 }
-
-function sleep(ms) {
-  return new Promise(resolve => setTimeout(resolve, ms));
+function assistantAvatarNode() {
+  const avatar = document.createElement("div");
+  avatar.className = "avatar";
+  const image = document.createElement("img");
+  image.src = "/imgs/advisor-avatar.jpg";
+  image.alt = "契察";
+  avatar.appendChild(image);
+  return avatar;
 }
+function userAvatarNode() {
+  const avatar = document.createElement("div");
+  avatar.className = "user-avatar";
+  const image = document.createElement("img");
+  image.src = "/imgs/user-avatar.jpg";
+  image.alt = "你";
+  avatar.appendChild(image);
+  return avatar;
+}
+function revealChat() {
+  $("welcome").classList.add("hidden");
+}
+function scrollToBottom() {
+  requestAnimationFrame(() => { $("chatScroll").scrollTop = $("chatScroll").scrollHeight; });
+}
+function nowLabel() {
+  return new Date().toLocaleTimeString("zh-CN", {hour: "2-digit", minute: "2-digit"});
+}
+function appendUserMessage(text, files) {
+  revealChat();
+  const wrap = document.createElement("div");
+  wrap.className = "message user";
+  const main = document.createElement("div");
+  main.className = "msg-main";
+  const bubble = document.createElement("div");
+  bubble.className = "bubble";
+  if (files.length) {
+    const fileRow = document.createElement("div");
+    fileRow.className = "user-files";
+    files.forEach((file) => {
+      const tag = document.createElement("span");
+      tag.className = "user-file";
+      tag.textContent = "◇ " + file.name;
+      fileRow.appendChild(tag);
+    });
+    bubble.appendChild(fileRow);
+  }
+  if (text) {
+    const body = document.createElement("div");
+    body.className = "bubble-text";
+    body.textContent = text;
+    bubble.appendChild(body);
+  }
+  const meta = document.createElement("div");
+  meta.className = "msg-meta";
+  meta.textContent = nowLabel() + " · 你";
+  main.append(bubble, meta);
+  wrap.append(main, userAvatarNode());
+  $("messages").appendChild(wrap);
+  scrollToBottom();
+}
+function appendLoading(text) {
+  revealChat();
+  const wrap = document.createElement("div");
+  wrap.className = "message assistant loading-message";
+  const avatar = assistantAvatarNode();
+  const main = document.createElement("div");
+  main.className = "msg-main";
+  const bubble = document.createElement("div");
+  bubble.className = "bubble";
+  const row = document.createElement("div");
+  row.className = "loading-bubble";
+  const dots = document.createElement("span");
+  dots.className = "typing";
+  dots.innerHTML = "<i></i><i></i><i></i>";
+  const label = document.createElement("span");
+  label.textContent = text || "正在处理…";
+  row.append(dots, label);
+  bubble.appendChild(row);
+  main.append(bubble);
+  wrap.append(avatar, main);
+  $("messages").appendChild(wrap);
+  scrollToBottom();
+  return wrap;
+}
+function decisionMeta(summary) {
+  const decision = summary && summary.decision;
+  if (decision === "rejected_by_rules") return {cls: "bad", label: "命中否决项"};
+  if (decision === "rule_check_cleared") return {cls: "good", label: "规则层面未发现阻断项"};
+  if (decision === "needs_review") return {cls: "warn", label: "待补审 / 人工复核"};
+  return {cls: "warn", label: summary && summary.decision_label || "待确认"};
+}
+function findingTitle(finding) {
+  if (!finding || typeof finding !== "object") return String(finding || "风险项");
+  return finding.title || finding.name || finding.risk_name || finding.subcheck_name || finding.subcheck_id || finding.rule_name || finding.risk_type || "风险项";
+}
+function buildSummaryCard(summary, findings, jobId) {
+  const card = document.createElement("div");
+  card.className = "result-card";
+  const meta = decisionMeta(summary);
+  const head = document.createElement("div");
+  head.className = "result-head";
+  const kicker = document.createElement("span");
+  kicker.className = "result-kicker";
+  kicker.textContent = "审查结果概览";
+  const badge = document.createElement("span");
+  badge.className = "decision " + meta.cls;
+  badge.textContent = meta.label;
+  head.append(kicker, badge);
+  card.appendChild(head);
 
-async function pollJob(jobId) {
-  for (;;) {
-    const data = await api("/api/jobs/" + encodeURIComponent(jobId));
-    if (data.ok === false) {
-      $("progress").value = 0;
-      $("result").textContent = JSON.stringify(data, null, 2);
-      setStatus("审查失败：" + (data.message || data.status || "unknown"), true);
-      return data;
+  const metrics = document.createElement("div");
+  metrics.className = "metrics";
+  const score = Number(summary.score || 0);
+  const max = Number(summary.max_score || 100);
+  const scoreMetric = document.createElement("div");
+  scoreMetric.className = "metric";
+  const scoreLabel = document.createElement("span");
+  scoreLabel.className = "muted";
+  scoreLabel.textContent = summary.score_is_final ? "最终分数" : "候选分 · 非最终";
+  const scoreValue = document.createElement("strong");
+  scoreValue.textContent = Number.isFinite(score) ? score.toFixed(1) : "—";
+  const scoreSmall = document.createElement("small");
+  scoreSmall.textContent = " / " + (Number.isFinite(max) ? max.toFixed(0) : "100");
+  scoreValue.appendChild(scoreSmall);
+  scoreMetric.append(scoreLabel, scoreValue);
+  metrics.appendChild(scoreMetric);
+
+  const counts = [
+    ["未判定", summary.uncertain_count],
+    ["事实缺口", summary.fact_gap_count],
+    ["否决项", summary.veto_count],
+  ];
+  for (const [label, value] of counts) {
+    const metric = document.createElement("div");
+    metric.className = "metric";
+    const l = document.createElement("span"); l.className = "muted"; l.textContent = label;
+    const v = document.createElement("strong"); v.textContent = Number(value || 0);
+    metric.append(l, v);
+    metrics.appendChild(metric);
+  }
+  card.appendChild(metrics);
+
+  if (summary.score_is_final === false) {
+    const note = document.createElement("div");
+    note.className = "result-note";
+    note.textContent = "当前为候选分，不能单独当作通过依据；请以审查结论与未判定/缺口项为准。";
+    card.appendChild(note);
+  }
+
+  const visibleFindings = Array.isArray(findings) ? findings.slice(0, 5) : [];
+  if (visibleFindings.length) {
+    const box = document.createElement("div");
+    box.className = "findings";
+    const title = document.createElement("div");
+    title.className = "findings-title";
+    title.textContent = "主要风险发现 · " + visibleFindings.length + " 项";
+    box.appendChild(title);
+    visibleFindings.forEach((finding) => {
+      const row = document.createElement("div");
+      row.className = "finding";
+      const dot = document.createElement("span"); dot.className = "dot"; dot.textContent = "◆";
+      const text = document.createElement("span"); text.textContent = findingTitle(finding);
+      row.append(dot, text);
+      const deduction = finding && (finding.deduction ?? finding.deducted_score ?? finding.score_deduction ?? finding.deduct);
+      if (typeof deduction === "number" && deduction > 0) {
+        const d = document.createElement("span"); d.className = "deduct"; d.textContent = "−" + deduction + " 分";
+        row.appendChild(d);
+      }
+      box.appendChild(row);
+    });
+    card.appendChild(box);
+  }
+
+  if (jobId) {
+    const actions = document.createElement("div");
+    actions.className = "report-actions";
+    for (const [kind, label] of [["html", "打开 HTML 报告"], ["pdf", "打开 PDF"], ["docx", "下载 Word"]]) {
+      const button = document.createElement("button");
+      button.className = "report-btn";
+      button.type = "button";
+      button.textContent = label;
+      button.onclick = () => openReport(jobId, kind);
+      actions.appendChild(button);
     }
-    if (data.ready === false) {
-      const stage = data.stage || data.status || "处理中";
-      const percent = stage === "PREPARE" ? 10 : stage === "MANIFEST" ? 30 : stage === "EXTRACTION" ? 65 : stage === "FINALIZE" ? 90 : 20;
-      $("progress").value = percent;
-      $("progressText").textContent = "当前阶段：" + stage;
-      setStatus("审查进行中：" + stage);
-      await sleep(2000);
-      continue;
+    card.appendChild(actions);
+  }
+  return card;
+}
+function appendAssistantMessage(answer, data, includeSummary) {
+  revealChat();
+  const wrap = document.createElement("div");
+  wrap.className = "message assistant";
+  const avatar = assistantAvatarNode();
+  const main = document.createElement("div");
+  main.className = "msg-main";
+  const bubble = document.createElement("div");
+  bubble.className = "bubble" + (data && data.ok === false ? " error-bubble" : "");
+  const body = document.createElement("div");
+  body.className = "bubble-text";
+  body.innerHTML = renderMarkdown(answer || "未返回内容。");
+  bubble.appendChild(body);
+  if (includeSummary && data && data.summary) {
+    bubble.appendChild(buildSummaryCard(data.summary, data.risk_findings || [], data.job_id));
+  }
+  const meta = document.createElement("div");
+  meta.className = "msg-meta";
+  meta.textContent = nowLabel() + " · 契察";
+  main.append(bubble, meta);
+  wrap.append(avatar, main);
+  $("messages").appendChild(wrap);
+  scrollToBottom();
+}
+function appendErrorMessage(message) {
+  revealChat();
+  const wrap = document.createElement("div");
+  wrap.className = "message assistant";
+  const avatar = assistantAvatarNode();
+  const main = document.createElement("div");
+  main.className = "msg-main";
+  const bubble = document.createElement("div");
+  bubble.className = "bubble error-bubble";
+  const body = document.createElement("div");
+  body.className = "bubble-text";
+  body.textContent = "处理失败：" + message;
+  bubble.appendChild(body);
+  main.append(bubble);
+  wrap.append(avatar, main);
+  $("messages").appendChild(wrap);
+  scrollToBottom();
+}
+function setBusy(busy) {
+  state.busy = busy;
+  $("send").disabled = busy;
+  $("files").disabled = busy;
+  updateThreadLabel();
+}
+async function sendMessage() {
+  if (state.busy) return;
+  const text = $("message").value.trim();
+  const files = Array.from(state.files);
+  if (!text && !files.length) { toast("请先写下问题或添加合同文件"); return; }
+  appendUserMessage(text, files);
+  $("message").value = "";
+  autoGrow();
+  state.files = [];
+  renderFileChips();
+  setBusy(true);
+  const loading = appendLoading(files.length ? "正在阅读合同、抽取事实并执行规则审查，请稍候…" : "正在结合审查结果思考…");
+  try {
+    const encoded = [];
+    for (const file of files) {
+      encoded.push({file_name: file.name, content_base64: await fileToBase64(file)});
     }
-    $("progress").value = 100;
-    $("progressText").textContent = "审查完成";
-    $("result").textContent = JSON.stringify(data, null, 2);
-    setStatus(data.summary && data.summary.decision_label || "审查结束。");
+    const response = await api("/api/agent/chat", {
+      method: "POST",
+      body: JSON.stringify({
+        message: text || "请审查这份合同，解释审查结论、主要风险和下一步建议。",
+        thread_id: state.threadId,
+        spec_name: $("spec").value,
+        files: encoded,
+      }),
+    });
+    loading.remove();
+    const shouldShowCard = Boolean(response.summary && response.job_id && response.job_id !== state.renderedJobId);
+    if (response.job_id) state.renderedJobId = response.job_id;
+    appendAssistantMessage(response.answer || (response.ok ? "审查完成。" : "审查未完成。"), response, shouldShowCard);
+    if (response.ok === false) toast(response.error || "审查未完成", true);
     await loadJobs();
-    return data;
+  } catch (error) {
+    loading.remove();
+    appendErrorMessage(error.message);
+    toast("发送失败：" + error.message, true);
+  } finally {
+    setBusy(false);
+    $("message").focus();
   }
 }
-
-function el(tag, text) {
-  const node = document.createElement(tag);
-  if (text !== undefined) node.textContent = text;
-  return node;
+function autoGrow() {
+  const el = $("message");
+  el.style.height = "auto";
+  el.style.height = Math.min(el.scrollHeight, 150) + "px";
 }
-
+async function openReport(jobId, kind) {
+  try {
+    const suffixes = {html: "/report", pdf: "/report.pdf", docx: "/report.docx"};
+    const headers = {};
+    if (state.token) headers.Authorization = "Bearer " + state.token;
+    const response = await fetch("/api/jobs/" + encodeURIComponent(jobId) + suffixes[kind], {headers});
+    if (response.status === 401) { openSettings(); throw new Error("需要访问令牌"); }
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    if (kind === "docx") {
+      const link = document.createElement("a");
+      link.href = url; link.download = "合同审查报告.docx"; link.click();
+    } else {
+      window.open(url, "_blank", "noopener");
+    }
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (error) { toast("报告打开失败：" + error.message, true); }
+}
 async function loadCapabilities() {
   const data = await api("/api/capabilities");
   const select = $("spec");
-  const old = select.value;
+  const previous = select.value;
   select.replaceChildren();
-  for (const rule of data.rules || []) {
-    const opt = el("option", rule.spec_name + " — " + rule.display_name);
-    opt.value = rule.spec_name;
-    select.appendChild(opt);
-  }
-  if (old) select.value = old;
-  return data;
+  (data.rules || []).forEach((rule) => {
+    const option = document.createElement("option");
+    option.value = rule.spec_name;
+    option.textContent = rule.display_name || rule.spec_name;
+    select.appendChild(option);
+  });
+  if (previous) select.value = previous;
+  state.agentAvailable = data.agent_available !== false;
+  setConnection(state.agentAvailable ? "契察智能体已就绪" : "服务已连接 · Agent 未安装", state.agentAvailable ? "online" : "error");
 }
-
-function renderJobs(jobs) {
-  const host = $("jobs");
-  host.replaceChildren();
-  if (!jobs.length) { host.appendChild(el("span", "暂无任务。")); return; }
-  const table = el("table");
-  const head = el("tr");
-  for (const title of ["任务", "合同", "状态", "结论", "操作"]) head.appendChild(el("th", title));
-  const thead = el("thead"); thead.appendChild(head); table.appendChild(thead);
-  const tbody = el("tbody");
-  for (const job of jobs) {
-    const tr = el("tr");
-    tr.appendChild(el("td", job.job_id));
-    tr.appendChild(el("td", job.contract_id || ""));
-    tr.appendChild(el("td", job.status + (job.stage ? " / " + job.stage : "")));
-    tr.appendChild(el("td", job.decision_label || job.decision || "—"));
-    const td = el("td");
-    const view = el("button", "查看");
-    view.className = "secondary";
-    view.onclick = () => viewJob(job.job_id);
-    td.appendChild(view);
-    if (job.status === "DONE") {
-      const report = el("button", "HTML 报告");
-      report.className = "secondary";
-      report.onclick = () => openReport(job.job_id);
-      td.appendChild(report);
-    }
-    tr.appendChild(td);
-    tbody.appendChild(tr);
-  }
-  table.appendChild(tbody); host.appendChild(table);
+function shortLabel(job) {
+  if (job.contract_id) return job.contract_id;
+  const name = job.spec_name === "purchase_v6_26" ? "采购合同" : "销售合同";
+  return name + " · " + String(job.job_id || "").slice(-6);
 }
-
 async function loadJobs() {
   const data = await api("/api/jobs");
-  renderJobs(data.jobs || []);
+  const jobs = data.jobs || [];
+  $("jobCount").textContent = jobs.length ? String(jobs.length) : "";
+  const host = $("jobs");
+  host.replaceChildren();
+  if (!jobs.length) {
+    const empty = document.createElement("div"); empty.className = "empty-jobs";
+    empty.textContent = "暂无审查记录。上传一份合同，开始第一次审查。";
+    host.appendChild(empty); return;
+  }
+  jobs.slice(0, 14).forEach((job) => {
+    const button = document.createElement("button");
+    button.className = "job"; button.type = "button";
+    const top = document.createElement("div"); top.className = "job-top";
+    const time = document.createElement("span");
+    if (job.created_at) {
+      const d = new Date(Number(job.created_at) * 1000);
+      time.textContent = isNaN(d) ? "" : d.toLocaleString("zh-CN", {month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit"});
+    }
+    const status = document.createElement("span"); status.textContent = job.status || "";
+    top.append(time, status);
+    const title = document.createElement("div"); title.className = "job-title"; title.textContent = shortLabel(job);
+    const decision = document.createElement("div"); decision.className = "job-decision"; decision.textContent = job.decision_label || (job.status === "DONE" ? "查看报告" : "处理中");
+    button.append(top, title, decision);
+    button.onclick = () => { if (job.status === "DONE") openReport(job.job_id, "html"); else toast("该任务尚未完成"); };
+    host.appendChild(button);
+  });
 }
-
-async function viewJob(jobId) {
-  currentJob = jobId;
-  try {
-    const data = await api("/api/jobs/" + encodeURIComponent(jobId));
-    $("result").textContent = JSON.stringify(data, null, 2);
-  } catch (error) { $("result").textContent = "读取失败：" + error.message; }
+function newChat() {
+  if (state.busy) { toast("当前审查仍在进行中，请稍候"); return; }
+  state.threadId = newId();
+  localStorage.setItem("qicha_thread", state.threadId);
+  state.renderedJobId = null;
+  state.files = [];
+  renderFileChips();
+  $("messages").replaceChildren();
+  $("welcome").classList.remove("hidden");
+  $("message").value = "";
+  autoGrow();
+  $("sidebar").classList.remove("show");
+  updateThreadLabel();
+  $("message").focus();
 }
-
-async function openReport(jobId) {
-  try {
-    const headers = {};
-    if (token) headers["Authorization"] = "Bearer " + token;
-    const response = await fetch("/api/jobs/" + encodeURIComponent(jobId) + "/report", {headers});
-    if (!response.ok) throw new Error("HTTP " + response.status);
-    const blob = new Blob([await response.text()], {type: "text/html;charset=utf-8"});
-    window.open(URL.createObjectURL(blob), "_blank", "noopener");
-  } catch (error) { setStatus("报告打开失败：" + error.message, true); }
-}
-
 async function refreshAll() {
-  setStatus("加载中...");
+  setConnection("正在连接审查服务…", "");
   try {
     await loadCapabilities();
     await loadJobs();
-    setStatus("已加载。");
-  } catch (error) { setStatus("加载失败：" + error.message + "（检查 token）", true); }
-}
-
-$("saveToken").onclick = () => {
-  token = $("token").value.trim();
-  sessionStorage.setItem("cr_token", token);
-  refreshAll();
-};
-$("refresh").onclick = refreshAll;
-$("runReview").onclick = async () => {
-  const button = $("runReview");
-  const paths = $("filePaths").value.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
-  const selected = Array.from($("files").files || []);
-  if (!paths.length && !selected.length) { setStatus("请选择文件或填一个合同文件路径。", true); return; }
-  let externalFacts = null;
-  const rawFacts = $("externalFacts").value.trim();
-  if (rawFacts) {
-    try { externalFacts = JSON.parse(rawFacts); }
-    catch (error) { setStatus("外部事实不是合法 JSON：" + error.message, true); return; }
+  } catch (error) {
+    setConnection("未连接 · 请检查服务是否启动", "error");
+    toast(error.message, true);
   }
-  button.disabled = true;
-  $("progress").value = 0;
-  $("progressText").textContent = "";
-  setStatus("正在提交审查任务，可能需要数分钟...");
-  try {
-    if (selected.length) {
-      const files = [];
-      for (const file of selected) {
-        files.push({file_name: file.name, content_base64: await fileToBase64(file)});
-      }
-      const started = await api("/api/review/start", {
-        method: "POST",
-        body: JSON.stringify({
-          spec_name: $("spec").value,
-          files: files,
-          contract_id: $("contractId").value.trim() || null,
-          external_facts: externalFacts,
-        }),
-      });
-      await pollJob(started.job_id);
-    } else {
-      const data = await api("/api/review", {
-        method: "POST",
-        body: JSON.stringify({
-          spec_name: $("spec").value,
-          file_paths: paths,
-          contract_id: $("contractId").value.trim() || null,
-          external_facts: externalFacts,
-        }),
-      });
-      $("progress").value = 100;
-      $("progressText").textContent = "审查完成";
-      $("result").textContent = JSON.stringify(data, null, 2);
-      setStatus(data.summary && data.summary.decision_label || "审查结束。");
-      await loadJobs();
+}
+function bindEvents() {
+  $("send").onclick = sendMessage;
+  $("message").addEventListener("input", autoGrow);
+  $("message").addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+      event.preventDefault(); sendMessage();
     }
-  } catch (error) { setStatus("审查失败：" + error.message, true); }
-  finally { button.disabled = false; }
-};
-
+  });
+  $("files").addEventListener("change", (event) => {
+    addFiles(event.target.files); event.target.value = "";
+  });
+  $("composer").addEventListener("dragover", (event) => { event.preventDefault(); $("composer").classList.add("dragover"); });
+  $("composer").addEventListener("dragleave", () => $("composer").classList.remove("dragover"));
+  $("composer").addEventListener("drop", (event) => { event.preventDefault(); $("composer").classList.remove("dragover"); addFiles(event.dataTransfer.files); });
+  document.querySelectorAll(".suggestion").forEach((button) => {
+    button.onclick = () => { $("message").value = button.dataset.prompt || ""; autoGrow(); $("message").focus(); };
+  });
+  $("newChat").onclick = newChat;
+  $("openSettings").onclick = openSettings;
+  $("closeSettings").onclick = closeSettings;
+  $("toggleSidebar").onclick = () => $("sidebar").classList.toggle("show");
+  $("settingsModal").addEventListener("click", (event) => { if (event.target === $("settingsModal")) closeSettings(); });
+  $("tokenForm").addEventListener("submit", (event) => {
+    event.preventDefault();
+    state.token = $("tokenInput").value.trim();
+    sessionStorage.setItem("qicha_token", state.token);
+    closeSettings();
+    refreshAll();
+  });
+  document.addEventListener("keydown", (event) => { if (event.key === "Escape") closeSettings(); });
+}
+bindEvents();
+updateThreadLabel();
 refreshAll();
 </script>
 </body>
